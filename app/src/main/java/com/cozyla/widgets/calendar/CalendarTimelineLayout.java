@@ -23,7 +23,8 @@ public final class CalendarTimelineLayout {
         List<PositionedEvent> positioned = new ArrayList<>();
 
         for (CalendarEvent event : events) {
-            if (event.allDay || event.endMillis <= event.beginMillis
+            if (event.allDay || event.isOngoing(dayStartMillis, dayEndMillis)
+                    || event.endMillis <= event.beginMillis
                     || event.endMillis <= dayStartMillis || event.beginMillis >= dayEndMillis) {
                 continue;
             }

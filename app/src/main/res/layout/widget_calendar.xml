@@ -22,19 +22,35 @@
       android:padding="12dp"
       android:src="@drawable/ic_calendar_previous" />
 
-    <TextView
-      android:id="@+id/calendar_week_label"
+    <LinearLayout
       android:layout_width="0dp"
-      android:layout_height="48dp"
+      android:layout_height="match_parent"
       android:layout_weight="1"
-      android:ellipsize="end"
       android:gravity="center_vertical"
-      android:maxLines="1"
-      android:paddingLeft="4dp"
-      android:paddingRight="4dp"
-      android:textColor="@color/calendar_widget_text"
-      android:textSize="15sp"
-      android:textStyle="bold" />
+      android:orientation="vertical"
+      android:paddingStart="4dp"
+      android:paddingEnd="4dp">
+
+      <TextView
+        android:id="@+id/calendar_week_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/calendar_widget_text"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+      <TextView
+        android:id="@+id/calendar_checked"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/calendar_widget_secondary"
+        android:textSize="12sp"
+        android:visibility="gone" />
+    </LinearLayout>
 
     <ImageView
       android:id="@+id/calendar_today"

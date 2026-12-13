@@ -1,8 +1,10 @@
 package com.cozyla.widgets.calendar;
 
+import android.accounts.Account;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.net.Uri;
+import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -11,6 +13,7 @@ import android.provider.CalendarContract;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -30,7 +33,8 @@ public final class CalendarRepository {
             CalendarContract.Instances.EVENT_COLOR,
             CalendarContract.Instances.CALENDAR_COLOR,
             CalendarContract.Instances.CALENDAR_ID,
-            CalendarContract.Instances.STATUS
+            CalendarContract.Instances.STATUS,
+            CalendarContract.Events.DELETED
     };
 
     private final ContentResolver contentResolver;
@@ -69,6 +73,46 @@ public final class CalendarRepository {
         return calendars;
     }
 
+    // Ask the system's existing sync adapters. Never change sync preferences,
+    // force disabled accounts to sync, or retain account identifiers.
+    void requestSync(Set<Long> selectedIds, CancellationSignal cancellation) {
+        if (selectedIds.isEmpty()) {
+            return;
+        }
+        String[] args = new String[selectedIds.size()];
+        int index = 0;
+        for (long id : selectedIds) {
+            args[index++] = Long.toString(id);
+        }
+        String filter = CalendarContract.Calendars.VISIBLE + "=1 AND "
+                + CalendarContract.Calendars.SYNC_EVENTS + "=1 AND "
+                + CalendarContract.Calendars._ID + " IN ("
+                + android.text.TextUtils.join(",", Collections.nCopies(args.length, "?")) + ")";
+        Set<Account> accounts = new HashSet<>();
+        try (Cursor rows = contentResolver.query(CalendarContract.Calendars.CONTENT_URI,
+                new String[]{CalendarContract.Calendars.ACCOUNT_NAME, CalendarContract.Calendars.ACCOUNT_TYPE},
+                filter, args, null, cancellation)) {
+            while (rows != null && rows.moveToNext()) {
+                String name = rows.getString(0);
+                String type = rows.getString(1);
+                if (!android.text.TextUtils.isEmpty(name) && !android.text.TextUtils.isEmpty(type)
+                        && !CalendarContract.ACCOUNT_TYPE_LOCAL.equals(type)) {
+                    accounts.add(new Account(name, type));
+                }
+            }
+        }
+        for (Account account : accounts) {
+            cancellation.throwIfCanceled();
+            Bundle extras = new Bundle();
+            extras.putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true);
+            try {
+                ContentResolver.requestSync(account, CalendarContract.AUTHORITY, extras);
+            } catch (SecurityException | IllegalArgumentException restricted) {
+                // An account can be visible to Calendar but restricted for sync requests.
+            }
+        }
+    }
+
     public List<CalendarEvent> loadEvents(
             long beginMillis,
             long endMillis,
@@ -104,6 +148,7 @@ public final class CalendarRepository {
                 long calendarId = cursor.getLong(6);
                 if (!selectedCalendarIds.contains(calendarId)
                         || cursor.getInt(7) == CalendarContract.Events.STATUS_CANCELED
+                        || cursor.getInt(8) != 0
                         || cursor.getLong(2) <= cursor.getLong(1)) {
                     continue;
                 }

@@ -4,12 +4,17 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.Manifest;
+import android.app.Application;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Rect;
 import android.os.Bundle;
+import android.provider.CalendarContract;
 import android.provider.Settings;
 import android.util.SizeF;
 import android.view.View;
@@ -119,6 +124,66 @@ public class CalendarHostTest {
                 .apply(context, new FrameLayout(context));
         assertEquals("Dec 28, 2026 - Jan 3, 2027",
                 root.<TextView>findViewById(R.id.calendar_week_label).getText().toString());
+    }
+
+    @Test
+    public void manualRefreshIsDistinctFromProviderChangesAndWatcherStopsWithLastWidget() {
+        Shadows.shadowOf((Application) context).grantPermissions(Manifest.permission.READ_CALENDAR);
+        JobScheduler scheduler = context.getSystemService(JobScheduler.class);
+        CalendarWidgetProvider provider = new CalendarWidgetProvider();
+        provider.onReceive(context, new Intent(CalendarWidgetProvider.ACTION_REFRESH)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, ID));
+        JobInfo watch = scheduler.getAllPendingJobs().stream()
+                .filter(job -> job.getTriggerContentUris() != null).findFirst().get();
+        assertEquals(CalendarContract.CONTENT_URI, watch.getTriggerContentUris()[0].getUri());
+        assertFalse(watch.getExtras().getBoolean("manual_refresh"));
+        assertTrue(scheduler.getAllPendingJobs().stream()
+                .anyMatch(job -> job.getExtras().getBoolean("manual_refresh")));
+        provider.onUpdate(context, manager, new int[]{ID});
+        assertFalse(scheduler.getAllPendingJobs().stream()
+                .anyMatch(job -> job.getExtras().getBoolean("manual_refresh")));
+        provider.onDeleted(context, new int[]{ID});
+        provider.onDisabled(context);
+        assertTrue(scheduler.getAllPendingJobs().isEmpty());
+    }
+
+    @Test
+    public void localReadTimeChangesOnRefreshAndRespectsSystemFormat() {
+        Settings.System.putString(context.getContentResolver(), Settings.System.TIME_12_24, "24");
+        View root = layout(662, 427, Collections.emptyList());
+        TextView label = root.findViewById(R.id.calendar_checked);
+        assertEquals(View.VISIBLE, label.getVisibility());
+        assertTrue(label.getText().toString().endsWith("00:00:00"));
+        CalendarWidgetRenderer.render(context, ID, Collections.emptyList(), monday + 5000)
+                .reapply(context, root);
+        assertTrue(label.getText().toString().endsWith("00:00:05"));
+    }
+
+    @Test
+    public void spanningRecordsNeverConsumeAppointmentLanesOrCompactSlots() {
+        CalendarWidgetPreferences.save(context, ID, CalendarWidgetMode.WEEK,
+                Collections.singleton(1L), CalendarDisplayRange.of(8, 22));
+        List<CalendarEvent> week = Arrays.asList(event("Span A", -1440, 5_000_000),
+                event("Span B", -1440, 5_000_000), event("Visit", 600, 60));
+        View root = layout(662, 427, week);
+        TextView visit = root.findViewById(R.id.calendar_timeline_event_1_1);
+        assertEquals("Visit", visit.getText().toString());
+        assertTrue(visit.getWidth() > 75 && visit.getHeight() < 30);
+        assertEquals(View.GONE, root.findViewById(R.id.calendar_timeline_event_7_1).getVisibility());
+        assertEquals("2 ongoing", root.<TextView>findViewById(R.id.calendar_all_day_event_1_1)
+                .getText().toString());
+        CalendarWidgetRenderer.render(context, ID, Collections.singletonList(week.get(2)), monday)
+                .reapply(context, root);
+        assertEquals(View.GONE, root.findViewById(R.id.calendar_all_day_event_1_1).getVisibility());
+
+        View small = layout(300, 120, week);
+        assertEquals("Visit", small.<TextView>findViewById(R.id.calendar_event_1_1).getText().toString());
+        assertEquals("2 ongoing", small.<TextView>findViewById(R.id.calendar_summary_all_day_1)
+                .getText().toString());
+        assertEquals(View.GONE, small.findViewById(R.id.calendar_event_2_1).getVisibility());
+        View crowded = layout(662, 427, Collections.nCopies(5, week.get(0)));
+        assertEquals("5 ongoing", crowded.<TextView>findViewById(R.id.calendar_all_day_event_1_1)
+                .getText().toString());
     }
 
     @Test

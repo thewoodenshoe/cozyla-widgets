@@ -90,11 +90,12 @@ public class CalendarRepositoryTest {
             assertEquals(Instances.VISIBLE + "=1 AND " + Instances.CALENDAR_ID + " IN (?)", filter);
             assertArrayEquals(new String[]{"8"}, args);
             rows = new MatrixCursor(projection);
-            rows.addRow(new Object[]{"Other", 120, 125, 0, null, 123, 9, null});
-            rows.addRow(new Object[]{"Cancelled", 160, 180, 0, null, 123, 8, Instances.STATUS_CANCELED});
-            rows.addRow(new Object[]{"Invalid", 210, 210, 0, null, 123, 8, null});
-            rows.addRow(new Object[]{"Meeting".repeat(50), 510, 580, 0, 456, 123, 8, null});
-            rows.addRow(new Object[]{" ", 310, 390, 0, null, 123, 8, null});
+            rows.addRow(new Object[]{"Other", 120, 125, 0, null, 123, 9, null, 0});
+            rows.addRow(new Object[]{"Cancelled", 160, 180, 0, null, 123, 8, Instances.STATUS_CANCELED, 0});
+            rows.addRow(new Object[]{"Deleted", 120, 830, 0, null, 123, 8, null, 1});
+            rows.addRow(new Object[]{"Invalid", 210, 210, 0, null, 123, 8, null, 0});
+            rows.addRow(new Object[]{"Meeting".repeat(50), 510, 580, 0, 456, 123, 8, null, 0});
+            rows.addRow(new Object[]{" ", 310, 390, 0, null, 123, 8, null, 0});
             return rows;
         }
 

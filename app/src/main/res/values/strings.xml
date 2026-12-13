@@ -9,6 +9,10 @@
   <string name="calendar_widget_name">Week Calendar</string>
   <string name="calendar_widget_description">Resizable Monday-first week or workweek calendar</string>
   <string name="calendar_widget_setup">Tap to choose calendars</string>
+  <plurals name="calendar_widget_ongoing">
+    <item quantity="one">%1$d ongoing</item>
+    <item quantity="other">%1$d ongoing</item>
+  </plurals>
   <string name="calendar_widget_continue">Continues</string>
   <string name="calendar_widget_overflow">+%1$d</string>
   <string name="calendar_widget_loading">Loading calendars&#8230;</string>
@@ -19,6 +23,8 @@
   <string name="calendar_widget_today">Today</string>
   <string name="calendar_widget_previous_week">Previous week</string>
   <string name="calendar_widget_next_week">Next week</string>
+  <string name="calendar_widget_refreshing">Refreshing calendar&#8230;</string>
+  <string name="calendar_widget_checked">Checked device at %1$s</string>
   <string name="calendar_widget_refresh">Refresh calendar</string>
   <string name="calendar_widget_settings">Calendar widget settings</string>
 

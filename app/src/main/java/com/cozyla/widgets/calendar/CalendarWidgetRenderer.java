@@ -252,6 +252,13 @@ public final class CalendarWidgetRenderer {
         );
         RemoteViews views = baseViews(context, appWidgetId, profile, week);
         views.setViewVisibility(R.id.calendar_status, View.GONE);
+        if (profile.secondaryActionsVisible) {
+            boolean use24HourTime = android.text.format.DateFormat.is24HourFormat(context);
+            SimpleDateFormat format = new SimpleDateFormat(use24HourTime ? "HH:mm:ss" : "h:mm:ss a",
+                    Locale.getDefault());
+            views.setTextViewText(R.id.calendar_checked, context.getString(
+                    R.string.calendar_widget_checked, format.format(new Date(nowMillis))));
+        }
         boolean showTimeline = profile.timelineVisible && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
         views.setViewVisibility(R.id.calendar_day_grid, showTimeline ? View.GONE : View.VISIBLE);
         views.setViewVisibility(R.id.calendar_timeline, showTimeline ? View.VISIBLE : View.GONE);
@@ -325,6 +332,7 @@ public final class CalendarWidgetRenderer {
         int secondaryVisibility = profile.secondaryActionsVisible ? View.VISIBLE : View.GONE;
         views.setViewVisibility(R.id.calendar_today, secondaryVisibility);
         views.setViewVisibility(R.id.calendar_refresh, secondaryVisibility);
+        views.setViewVisibility(R.id.calendar_checked, secondaryVisibility);
         views.setViewVisibility(R.id.calendar_settings, secondaryVisibility);
         views.setTextViewText(R.id.calendar_week_label, formatWeekLabel(week,
                 CalendarWidgetPreferences.mode(context, appWidgetId)));
@@ -394,18 +402,19 @@ public final class CalendarWidgetRenderer {
                     dayEnd,
                     week.timeZone()
             );
+            int ongoing = removeOngoing(dayEvents, dayStart, dayEnd);
             applySummaryAllDayEvent(
                     context,
                     views,
                     SUMMARY_ALL_DAY_VIEW_IDS[dayIndex],
-                    dayEvents
+                    dayEvents, ongoing
             );
             applyEvents(
                     context,
                     views,
                     EVENT_VIEW_IDS[dayIndex],
                     dayEvents,
-                    dayStart,
+                    dayStart, ongoing,
                     profile
             );
         }
@@ -450,11 +459,12 @@ public final class CalendarWidgetRenderer {
                     nowMillis,
                     false
             );
+            int ongoing = removeOngoing(dayEvents, dayStart, dayEnd);
             applyAllDayEvents(
                     context,
                     views,
                     ALL_DAY_EVENT_VIEW_IDS[dayIndex],
-                    dayEvents
+                    dayEvents, ongoing
             );
             applyTimedEvents(
                     context,
@@ -498,6 +508,26 @@ public final class CalendarWidgetRenderer {
         return dayEvents;
     }
 
+    private static int removeOngoing(List<CalendarEvent> events, long dayStart, long dayEnd) {
+        int count = 0;
+        java.util.Iterator<CalendarEvent> it = events.iterator();
+        while (it.hasNext()) {
+            if (it.next().isOngoing(dayStart, dayEnd)) {
+                it.remove();
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static void showOngoing(Context context, RemoteViews views, int id, int count) {
+        views.setViewVisibility(id, View.VISIBLE);
+        views.setTextViewText(id, context.getResources().getQuantityString(
+                R.plurals.calendar_widget_ongoing, count, count));
+        views.setTextColor(id, context.getColor(R.color.calendar_widget_secondary));
+        views.setInt(id, "setBackgroundColor", Color.TRANSPARENT);
+    }
+
     private static List<CalendarEvent> timedEvents(List<CalendarEvent> events) {
         List<CalendarEvent> timedEvents = new ArrayList<>();
         for (CalendarEvent event : events) {
@@ -512,7 +542,8 @@ public final class CalendarWidgetRenderer {
             Context context,
             RemoteViews views,
             int viewId,
-            List<CalendarEvent> events
+            List<CalendarEvent> events,
+            int ongoing
     ) {
         views.setViewVisibility(viewId, View.GONE);
         List<CalendarEvent> allDayEvents = new ArrayList<>();
@@ -522,13 +553,16 @@ public final class CalendarWidgetRenderer {
             }
         }
         if (allDayEvents.isEmpty()) {
+            if (ongoing > 0) {
+                showOngoing(context, views, viewId, ongoing);
+            }
             return;
         }
 
         CalendarEvent first = allDayEvents.get(0);
         String text = first.title;
-        if (allDayEvents.size() > 1) {
-            text = context.getString(R.string.calendar_widget_overflow, allDayEvents.size() - 1) + " " + text;
+        if (allDayEvents.size() + ongoing > 1) {
+            text = context.getString(R.string.calendar_widget_overflow, allDayEvents.size() + ongoing - 1) + " " + text;
         }
         views.setViewVisibility(viewId, View.VISIBLE);
         views.setTextViewText(viewId, text);
@@ -540,7 +574,8 @@ public final class CalendarWidgetRenderer {
             Context context,
             RemoteViews views,
             int[] viewIds,
-            List<CalendarEvent> events
+            List<CalendarEvent> events,
+            int ongoing
     ) {
         for (int viewId : viewIds) {
             views.setViewVisibility(viewId, View.GONE);
@@ -552,11 +587,7 @@ public final class CalendarWidgetRenderer {
                 allDayEvents.add(event);
             }
         }
-        if (allDayEvents.isEmpty()) {
-            return;
-        }
-
-        int eventCount = allDayEvents.size() > viewIds.length
+        int eventCount = allDayEvents.size() + (ongoing > 0 ? 1 : 0) > viewIds.length
                 ? viewIds.length - 1
                 : allDayEvents.size();
         for (int index = 0; index < eventCount; index++) {
@@ -568,10 +599,12 @@ public final class CalendarWidgetRenderer {
             views.setInt(viewId, "setBackgroundColor", pastelColor(event.color));
         }
 
-        if (allDayEvents.size() > eventCount) {
+        if (ongoing > 0 && allDayEvents.size() == eventCount) {
+            showOngoing(context, views, viewIds[eventCount], ongoing);
+        } else if (allDayEvents.size() > eventCount) {
             int overflowViewId = viewIds[viewIds.length - 1];
             views.setViewVisibility(overflowViewId, View.VISIBLE);
-            views.setTextViewText(overflowViewId, context.getString(R.string.calendar_widget_overflow, allDayEvents.size() - eventCount));
+            views.setTextViewText(overflowViewId, context.getString(R.string.calendar_widget_overflow, allDayEvents.size() + ongoing - eventCount));
             views.setTextColor(overflowViewId, context.getColor(R.color.calendar_widget_secondary));
             views.setInt(overflowViewId, "setBackgroundColor", Color.TRANSPARENT);
         }
@@ -763,6 +796,7 @@ public final class CalendarWidgetRenderer {
             int[] eventViewIds,
             List<CalendarEvent> events,
             long dayStart,
+            int ongoing,
             CalendarWidgetSizePolicy.Profile profile
     ) {
         for (int eventViewId : eventViewIds) {
@@ -770,7 +804,7 @@ public final class CalendarWidgetRenderer {
         }
 
         int slotCount = Math.min(profile.maxEventsPerDay, eventViewIds.length);
-        if (events.isEmpty()) {
+        if (events.isEmpty() && ongoing == 0) {
             int emptyViewId = eventViewIds[0];
             views.setViewVisibility(emptyViewId, View.VISIBLE);
             views.setTextViewText(emptyViewId, context.getString(R.string.calendar_widget_no_events));

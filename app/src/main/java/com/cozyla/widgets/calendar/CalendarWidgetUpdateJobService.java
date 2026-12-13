@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.job.JobParameters;
 import android.app.job.JobService;
 import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.CancellationSignal;
@@ -37,6 +38,19 @@ public final class CalendarWidgetUpdateJobService extends JobService {
 
     @Override
     public boolean onStartJob(JobParameters params) {
+        if (params.getJobId() == CalendarWidgetUpdateScheduler.WATCH_JOB_ID) {
+            AppWidgetManager manager = AppWidgetManager.getInstance(this);
+            int[] ids = manager.getAppWidgetIds(new ComponentName(this, CalendarWidgetProvider.class));
+            if (ids.length != 0) {
+                for (int id : ids) {
+                    CalendarWidgetProvider.updateWidget(this, manager, id);
+                }
+                if (checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED) {
+                    CalendarWidgetUpdateScheduler.watch(this, true);
+                }
+            }
+            return false;
+        }
         int id = params.getExtras().getInt(CalendarWidgetUpdateScheduler.EXTRA_WIDGET_ID,
                 AppWidgetManager.INVALID_APPWIDGET_ID);
         if (id == AppWidgetManager.INVALID_APPWIDGET_ID || !CalendarWidgetPreferences.isConfigured(this, id)) {
@@ -46,11 +60,12 @@ public final class CalendarWidgetUpdateJobService extends JobService {
         CancellationSignal signal = new CancellationSignal();
         running.put(id, signal);
         active.put(id, signal);
+        boolean manual = params.getExtras().getBoolean(CalendarWidgetUpdateScheduler.EXTRA_MANUAL);
         executor.execute(() -> {
             RemoteViews result = null;
             try {
                 signal.throwIfCanceled();
-                result = load(getApplicationContext(), id, signal, System.currentTimeMillis());
+                result = load(getApplicationContext(), id, signal, manual);
             } catch (SecurityException denied) {
                 result = CalendarWidgetRenderer.permissionRequired(this, id);
             } catch (RuntimeException unavailable) {
@@ -114,15 +129,25 @@ public final class CalendarWidgetUpdateJobService extends JobService {
         super.onDestroy();
     }
 
-    static RemoteViews load(Context context, int id, CancellationSignal signal, long now) {
+    private static RemoteViews load(Context context, int id, CancellationSignal signal, boolean manual) {
         CalendarWidgetMode mode = CalendarWidgetPreferences.mode(context, id);
-        WeekWindow week = WeekWindow.containing(now,
-                CalendarWidgetPreferences.weekOffset(context, id), TimeZone.getDefault());
         Set<Long> ids = CalendarWidgetPreferences.calendarIds(context, id);
         if (ids.isEmpty()) {
             return CalendarWidgetRenderer.setup(context, id);
         }
-        List<CalendarEvent> events = new CalendarRepository(context.getContentResolver()).loadEvents(
+        CalendarRepository repository = new CalendarRepository(context.getContentResolver());
+        if (manual) {
+            try {
+                repository.requestSync(ids, signal);
+            } catch (RuntimeException unavailable) {
+                // A failed sync request must not prevent reading the local calendar.
+                signal.throwIfCanceled();
+            }
+        }
+        long now = System.currentTimeMillis();
+        WeekWindow week = WeekWindow.containing(now,
+                CalendarWidgetPreferences.weekOffset(context, id), TimeZone.getDefault());
+        List<CalendarEvent> events = repository.loadEvents(
                 week.startMillis(), week.endExclusiveMillis(mode.dayCount()), ids, signal);
         signal.throwIfCanceled();
         return CalendarWidgetRenderer.render(context, id, events, now);

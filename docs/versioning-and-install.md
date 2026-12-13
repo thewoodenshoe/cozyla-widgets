@@ -16,9 +16,9 @@ Project policy:
 
 Current release:
 
-- `versionCode = 33`
-- `versionName = "0.12.7"`
-- Purpose: improve Week Calendar setup, resize handling, calendar selection, timeline geometry and update recovery.
+- `versionCode = 34`
+- `versionName = "0.12.8"`
+- Purpose: keep long events out of appointment lanes, show the last local calendar read and refresh when the provider changes.
 
 ## Install Path
 
