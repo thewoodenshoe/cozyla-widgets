@@ -4,6 +4,10 @@ import android.Manifest;
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.content.Intent;
+import android.content.ComponentName;
+import android.appwidget.AppWidgetProviderInfo;
+import android.net.Uri;
+import android.provider.Settings;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.view.View;
@@ -27,6 +31,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class CalendarWidgetConfigureActivity extends Activity {
+    private static final String DRAFT_IDS = "draft_ids";
+    private Set<Long> draftIds;
+    private boolean awaitingSettings;
     private static final int CALENDAR_PERMISSION_REQUEST = 4102;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -51,11 +58,20 @@ public class CalendarWidgetConfigureActivity extends Activity {
                 AppWidgetManager.EXTRA_APPWIDGET_ID,
                 AppWidgetManager.INVALID_APPWIDGET_ID
         );
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+        AppWidgetProviderInfo info = AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId);
+        if (appWidgetId <= AppWidgetManager.INVALID_APPWIDGET_ID || info == null
+                || !new ComponentName(this, CalendarWidgetProvider.class).equals(info.provider)) {
             finish();
             return;
         }
 
+        setResult(RESULT_CANCELED, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId));
+        if (savedInstanceState != null && savedInstanceState.containsKey(DRAFT_IDS)) {
+            draftIds = new HashSet<>();
+            for (long id : savedInstanceState.getLongArray(DRAFT_IDS)) {
+                draftIds.add(id);
+            }
+        }
         statusView = findViewById(R.id.calendar_config_status);
         grantButton = findViewById(R.id.calendar_grant_permission);
         saveButton = findViewById(R.id.calendar_config_save);
@@ -74,7 +90,6 @@ public class CalendarWidgetConfigureActivity extends Activity {
         }
 
         findViewById(R.id.calendar_config_cancel).setOnClickListener(view -> finish());
-        grantButton.setOnClickListener(view -> requestCalendarPermission());
         saveButton.setOnClickListener(view -> saveConfiguration());
 
         if (hasCalendarPermission()) {
@@ -116,7 +131,43 @@ public class CalendarWidgetConfigureActivity extends Activity {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (awaitingSettings) {
+            awaitingSettings = false;
+            if (hasCalendarPermission()) {
+                loadCalendars();
+            }
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        Set<Long> selection = calendarChoices.isEmpty() ? draftIds : selectedIds();
+        if (selection != null) {
+            long[] ids = new long[selection.size()];
+            int index = 0;
+            for (long id : selection) {
+                ids[index++] = id;
+            }
+            state.putLongArray(DRAFT_IDS, ids);
+        }
+    }
+
     private void showPermissionRequired(boolean firstRequest) {
+        boolean settings = !firstRequest && !shouldShowRequestPermissionRationale(Manifest.permission.READ_CALENDAR);
+        grantButton.setText(settings ? R.string.calendar_config_settings : R.string.calendar_config_grant_access);
+        grantButton.setOnClickListener(view -> {
+            if (settings) {
+                awaitingSettings = true;
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getPackageName(), null)));
+            } else {
+                requestCalendarPermission();
+            }
+        });
         statusView.setText(firstRequest
                 ? R.string.calendar_config_permission_explanation
                 : R.string.calendar_config_permission_denied);
@@ -141,6 +192,16 @@ public class CalendarWidgetConfigureActivity extends Activity {
                 runOnUiThread(() -> showCalendars(loaded));
             } catch (RuntimeException error) {
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    if (!hasCalendarPermission()) {
+                        showPermissionRequired(false);
+                        return;
+                    }
+                    grantButton.setText(R.string.calendar_config_retry);
+                    grantButton.setOnClickListener(view -> loadCalendars());
+                    grantButton.setVisibility(View.VISIBLE);
                     statusView.setText(R.string.calendar_config_load_failed);
                     statusView.setVisibility(View.VISIBLE);
                 });
@@ -155,6 +216,9 @@ public class CalendarWidgetConfigureActivity extends Activity {
 
         calendarChoices = loaded;
         if (loaded.isEmpty()) {
+            grantButton.setText(R.string.calendar_config_retry);
+            grantButton.setOnClickListener(view -> loadCalendars());
+            grantButton.setVisibility(View.VISIBLE);
             statusView.setText(R.string.calendar_config_no_calendars);
             statusView.setVisibility(View.VISIBLE);
             calendarList.setVisibility(View.GONE);
@@ -172,10 +236,9 @@ public class CalendarWidgetConfigureActivity extends Activity {
                 labels
         ));
 
-        Set<Long> storedIds = CalendarWidgetPreferences.calendarIds(this, appWidgetId);
-        boolean selectAll = !CalendarWidgetPreferences.isConfigured(this, appWidgetId);
+        Set<Long> storedIds = draftIds != null ? draftIds : CalendarWidgetPreferences.calendarIds(this, appWidgetId);
         for (int index = 0; index < loaded.size(); index++) {
-            calendarList.setItemChecked(index, selectAll || storedIds.contains(loaded.get(index).id));
+            calendarList.setItemChecked(index, storedIds.contains(loaded.get(index).id));
         }
 
         statusView.setVisibility(View.GONE);
@@ -183,7 +246,7 @@ public class CalendarWidgetConfigureActivity extends Activity {
         saveButton.setEnabled(true);
     }
 
-    private void saveConfiguration() {
+    private Set<Long> selectedIds() {
         Set<Long> selectedIds = new HashSet<>();
         for (int index = 0; index < calendarChoices.size(); index++) {
             if (calendarList.isItemChecked(index)) {
@@ -191,6 +254,16 @@ public class CalendarWidgetConfigureActivity extends Activity {
             }
         }
 
+        return selectedIds;
+    }
+
+    private void saveConfiguration() {
+        Set<Long> selectedIds = selectedIds();
+        if (!hasCalendarPermission()) {
+            draftIds = selectedIds;
+            showPermissionRequired(false);
+            return;
+        }
         if (selectedIds.isEmpty()) {
             statusView.setText(R.string.calendar_config_select_one);
             statusView.setVisibility(View.VISIBLE);
@@ -214,7 +287,7 @@ public class CalendarWidgetConfigureActivity extends Activity {
                 selectedIds,
                 CalendarDisplayRange.of(startHour, endHour)
         );
-        CalendarWidgetUpdateScheduler.schedule(this, appWidgetId);
+        CalendarWidgetProvider.updateWidget(this, AppWidgetManager.getInstance(this), appWidgetId);
 
         Intent result = new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
         setResult(RESULT_OK, result);

@@ -99,6 +99,8 @@ public class CalendarWidgetRendererTest {
         assertEquals(View.GONE, root.findViewById(R.id.calendar_timeline_day_6).getVisibility());
         assertEquals(View.GONE, root.findViewById(R.id.calendar_timeline_day_7).getVisibility());
         assertEquals(View.GONE, root.findViewById(R.id.calendar_status).getVisibility());
+        assertEquals("Jun 22 - 26, 2026",
+                root.<TextView>findViewById(R.id.calendar_week_label).getText().toString());
 
         TextView timedEvent = root.findViewById(R.id.calendar_timeline_event_1_1);
         FrameLayout.LayoutParams timedLayout = (FrameLayout.LayoutParams) timedEvent.getLayoutParams();
@@ -164,6 +166,13 @@ public class CalendarWidgetRendererTest {
                                 Color.BLUE
                         ),
                         new CalendarEvent(
+                                "Workshop",
+                                utcMidnight(2026, java.util.Calendar.JUNE, 23),
+                                utcMidnight(2026, java.util.Calendar.JUNE, 24),
+                                true,
+                                Color.BLUE
+                        ),
+                        new CalendarEvent(
                                 "Timed event",
                                 mondayMorning,
                                 mondayMorning + 3_600_000,
@@ -180,6 +189,9 @@ public class CalendarWidgetRendererTest {
         TextView allDay = root.findViewById(R.id.calendar_summary_all_day_1);
         assertEquals(View.VISIBLE, allDay.getVisibility());
         assertEquals("All day first", allDay.getText().toString());
+        assertEquals("Workshop", root.<TextView>findViewById(R.id.calendar_summary_all_day_2).getText().toString());
+        assertEquals(View.GONE, root.findViewById(R.id.calendar_event_2_1).getVisibility());
+        assertEquals(View.VISIBLE, root.findViewById(R.id.calendar_event_3_1).getVisibility());
         assertEquals("Timed event", root.<TextView>findViewById(R.id.calendar_event_1_1).getText().toString());
         org.junit.Assert.assertTrue(allDay.getLayoutParams().height > 0);
     }

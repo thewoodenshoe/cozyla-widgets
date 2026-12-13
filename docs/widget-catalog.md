@@ -6,20 +6,20 @@ This project is a catalog of Android widgets. Each widget should be independentl
 
 | ID | Name | Version | Provider | Layout | Status |
 | --- | --- | --- | --- | --- | --- |
-| `clock` | Clock | 0.12.6 | `com.cozyla.widgets.clock.ClockWidgetProvider` | `widget_clock.xml` | MVP |
-| `calendar` | Week Calendar | 0.12.6 | `com.cozyla.widgets.calendar.CalendarWidgetProvider` | `widget_calendar.xml` | Device verified |
-| `quote` | Quote of the Day | 0.12.6 | `com.cozyla.widgets.quote.QuoteWidgetProvider` | `widget_quote.xml` | MVP |
-| `chores` | Chore Wheel | 0.12.6 | `com.cozyla.widgets.chores.ChoreWheelProvider` | `widget_chore_wheel.xml` | MVP |
-| `countdown` | Countdown | 0.12.6 | `com.cozyla.widgets.countdown.CountdownWidgetProvider` | `widget_countdown.xml` | MVP |
-| `weather` | Weather | 0.12.6 | `com.cozyla.widgets.weather.WeatherWidgetProvider` | `widget_weather.xml` | MVP |
-| `photos` | Photo Frame | 0.12.6 | `com.cozyla.widgets.photos.PhotoFrameWidgetProvider` | `widget_photo_frame.xml` | MVP |
+| `clock` | Clock | 0.12.7 | `com.cozyla.widgets.clock.ClockWidgetProvider` | `widget_clock.xml` | MVP |
+| `calendar` | Week Calendar | 0.12.7 | `com.cozyla.widgets.calendar.CalendarWidgetProvider` | `widget_calendar.xml` | Android 14 emulator tested, Cozyla pending |
+| `quote` | Quote of the Day | 0.12.7 | `com.cozyla.widgets.quote.QuoteWidgetProvider` | `widget_quote.xml` | MVP |
+| `chores` | Chore Wheel | 0.12.7 | `com.cozyla.widgets.chores.ChoreWheelProvider` | `widget_chore_wheel.xml` | MVP |
+| `countdown` | Countdown | 0.12.7 | `com.cozyla.widgets.countdown.CountdownWidgetProvider` | `widget_countdown.xml` | MVP |
+| `weather` | Weather | 0.12.7 | `com.cozyla.widgets.weather.WeatherWidgetProvider` | `widget_weather.xml` | MVP |
+| `photos` | Photo Frame | 0.12.7 | `com.cozyla.widgets.photos.PhotoFrameWidgetProvider` | `widget_photo_frame.xml` | MVP |
 
 ## Week Calendar
 
 - Monday-first Week and Monday-Friday Workweek modes
-- per-widget selection across all calendars synced through Android
+- explicit selection per widget from visible Android calendars, initially none selected
 - compact, wide-short, square, default, and large-tablet size policies
-- configurable whole-hour timeline on large placements, defaulting to 6:00 AM-midnight
+- configurable whole-hour timeline on Android 12+ at 500 x 360 dp or larger, defaulting to 6:00 AM-midnight
 - shorter timeline ranges enlarge each hour and event while preserving overlap lanes and compact all-day strips
 - previous, today, next, refresh, open-calendar, and reconfigure actions
 - `CalendarContract.Instances` queries performed off the main thread through `JobScheduler`

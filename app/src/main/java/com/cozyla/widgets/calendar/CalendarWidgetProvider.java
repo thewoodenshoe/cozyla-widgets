@@ -1,5 +1,7 @@
 package com.cozyla.widgets.calendar;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
@@ -41,6 +43,11 @@ public final class CalendarWidgetProvider extends AppWidgetProvider {
     @Override
     public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
+        if (Intent.ACTION_TIMEZONE_CHANGED.equals(action) || Intent.ACTION_TIME_CHANGED.equals(action)
+                || Intent.ACTION_DATE_CHANGED.equals(action)) {
+            refreshAllWidgets(context);
+            return;
+        }
         if (ACTION_PREVIOUS_WEEK.equals(action)
                 || ACTION_NEXT_WEEK.equals(action)
                 || ACTION_TODAY.equals(action)
@@ -75,8 +82,16 @@ public final class CalendarWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private static void updateWidget(Context context, AppWidgetManager manager, int appWidgetId) {
-        manager.updateAppWidget(appWidgetId, CalendarWidgetRenderer.loading(context, appWidgetId));
-        CalendarWidgetUpdateScheduler.schedule(context, appWidgetId);
+    static void updateWidget(Context context, AppWidgetManager manager, int appWidgetId) {
+        if (!CalendarWidgetPreferences.isConfigured(context, appWidgetId)
+                || CalendarWidgetPreferences.calendarIds(context, appWidgetId).isEmpty()) {
+            manager.updateAppWidget(appWidgetId, CalendarWidgetRenderer.setup(context, appWidgetId));
+        } else if (context.checkSelfPermission(Manifest.permission.READ_CALENDAR)
+                != PackageManager.PERMISSION_GRANTED) {
+            CalendarWidgetUpdateScheduler.cancel(context, appWidgetId);
+            manager.updateAppWidget(appWidgetId, CalendarWidgetRenderer.permissionRequired(context, appWidgetId));
+        } else if (!CalendarWidgetUpdateScheduler.schedule(context, appWidgetId)) {
+            manager.updateAppWidget(appWidgetId, CalendarWidgetRenderer.updateFailed(context, appWidgetId));
+        }
     }
 }

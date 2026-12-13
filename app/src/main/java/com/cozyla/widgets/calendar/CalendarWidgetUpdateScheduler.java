@@ -14,11 +14,12 @@ public final class CalendarWidgetUpdateScheduler {
     private CalendarWidgetUpdateScheduler() {
     }
 
-    public static void schedule(Context context, int appWidgetId) {
+    static boolean schedule(Context context, int appWidgetId) {
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
-            return;
+            return false;
         }
 
+        CalendarWidgetUpdateJobService.invalidate(appWidgetId);
         PersistableBundle extras = new PersistableBundle();
         extras.putInt(EXTRA_WIDGET_ID, appWidgetId);
         JobInfo job = new JobInfo.Builder(jobId(appWidgetId), new ComponentName(
@@ -29,12 +30,15 @@ public final class CalendarWidgetUpdateScheduler {
                 .setOverrideDeadline(0)
                 .build();
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
-        if (scheduler != null) {
-            scheduler.schedule(job);
+        try {
+            return scheduler != null && scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS;
+        } catch (IllegalStateException quotaExceeded) {
+            return false;
         }
     }
 
     public static void cancel(Context context, int appWidgetId) {
+        CalendarWidgetUpdateJobService.invalidate(appWidgetId);
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
         if (scheduler != null) {
             scheduler.cancel(jobId(appWidgetId));

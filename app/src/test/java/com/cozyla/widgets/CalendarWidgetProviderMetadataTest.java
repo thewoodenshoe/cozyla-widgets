@@ -36,7 +36,9 @@ public class CalendarWidgetProviderMetadataTest {
         assertPresent(parser, "minHeight");
         assertPresent(parser, "minResizeWidth");
         assertPresent(parser, "minResizeHeight");
-        assertPresent(parser, "widgetFeatures");
+        assertEquals(android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE
+                        | android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL,
+                parser.getAttributeIntValue(ANDROID_NS, "widgetFeatures", 0));
 
         assertEquals(
                 R.layout.widget_calendar,

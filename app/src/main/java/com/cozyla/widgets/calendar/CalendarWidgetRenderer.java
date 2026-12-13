@@ -7,7 +7,9 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.provider.CalendarContract;
+import android.util.SizeF;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -18,8 +20,11 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.TimeZone;
 
 public final class CalendarWidgetRenderer {
@@ -177,8 +182,8 @@ public final class CalendarWidgetRenderer {
     private CalendarWidgetRenderer() {
     }
 
-    public static RemoteViews loading(Context context, int appWidgetId) {
-        return status(context, appWidgetId, context.getString(R.string.calendar_widget_loading), false);
+    static RemoteViews setup(Context context, int appWidgetId) {
+        return status(context, appWidgetId, context.getString(R.string.calendar_widget_setup), true);
     }
 
     public static RemoteViews permissionRequired(Context context, int appWidgetId) {
@@ -205,10 +210,36 @@ public final class CalendarWidgetRenderer {
             List<CalendarEvent> events,
             long nowMillis
     ) {
-        AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        CalendarWidgetSizePolicy.Profile profile = CalendarWidgetSizePolicy.fromOptions(
-                manager.getAppWidgetOptions(appWidgetId)
-        );
+        return sized(context, appWidgetId, profile ->
+                renderSize(context, appWidgetId, events, nowMillis, profile));
+    }
+
+    private interface LayoutFactory {
+        RemoteViews create(CalendarWidgetSizePolicy.Profile profile);
+    }
+
+    private static RemoteViews sized(Context context, int id, LayoutFactory factory) {
+        Bundle options = AppWidgetManager.getInstance(context).getAppWidgetOptions(id);
+        if (Build.VERSION.SDK_INT >= 31) {
+            Set<SizeF> sizes = CalendarWidgetSizePolicy.exactSizes(options);
+            if (!sizes.isEmpty()) {
+                Map<SizeF, RemoteViews> layouts = new LinkedHashMap<>();
+                for (SizeF size : sizes) {
+                    RemoteViews views = factory.create(CalendarWidgetSizePolicy.fromDimensions(
+                            (int) size.getWidth(), (int) size.getHeight()));
+                    if (sizes.size() == 1) {
+                        return views;
+                    }
+                    layouts.put(size, views);
+                }
+                return new RemoteViews(layouts);
+            }
+        }
+        return factory.create(CalendarWidgetSizePolicy.fromOptions(options));
+    }
+
+    private static RemoteViews renderSize(Context context, int appWidgetId,
+            List<CalendarEvent> events, long nowMillis, CalendarWidgetSizePolicy.Profile profile) {
         CalendarWidgetMode mode = CalendarWidgetPreferences.mode(context, appWidgetId);
         CalendarDisplayRange displayRange = CalendarWidgetPreferences.displayRange(
                 context,
@@ -249,9 +280,12 @@ public final class CalendarWidgetRenderer {
             String message,
             boolean openConfiguration
     ) {
-        CalendarWidgetSizePolicy.Profile profile = CalendarWidgetSizePolicy.fromOptions(
-                AppWidgetManager.getInstance(context).getAppWidgetOptions(appWidgetId)
-        );
+        return sized(context, appWidgetId, profile ->
+                statusSize(context, appWidgetId, message, openConfiguration, profile));
+    }
+
+    private static RemoteViews statusSize(Context context, int appWidgetId, String message,
+            boolean openConfiguration, CalendarWidgetSizePolicy.Profile profile) {
         WeekWindow week = WeekWindow.containing(
                 System.currentTimeMillis(),
                 CalendarWidgetPreferences.weekOffset(context, appWidgetId),
@@ -260,14 +294,12 @@ public final class CalendarWidgetRenderer {
         RemoteViews views = baseViews(context, appWidgetId, profile, week);
         views.setViewVisibility(R.id.calendar_day_grid, View.GONE);
         views.setViewVisibility(R.id.calendar_timeline, View.GONE);
+        views.setViewVisibility(R.id.calendar_toolbar, View.GONE);
         views.setViewVisibility(R.id.calendar_status, View.VISIBLE);
         views.setTextViewText(R.id.calendar_status, message);
-        if (openConfiguration) {
-            views.setOnClickPendingIntent(
-                    R.id.calendar_widget_root,
-                    configurationIntent(context, appWidgetId)
-            );
-        }
+        views.setOnClickPendingIntent(R.id.calendar_widget_root, openConfiguration
+                ? configurationIntent(context, appWidgetId)
+                : broadcastIntent(context, appWidgetId, CalendarWidgetProvider.ACTION_REFRESH, 4));
         return views;
     }
 
@@ -278,6 +310,14 @@ public final class CalendarWidgetRenderer {
             WeekWindow week
     ) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_calendar);
+        // Hosts can reapply a new RemoteViews to an old hierarchy. Clear even the
+        // hidden layout so permission loss and workweek changes remove old titles.
+        for (int day = 0; day < DAY_COLUMN_IDS.length; day++) {
+            views.setTextViewText(SUMMARY_ALL_DAY_VIEW_IDS[day], "");
+            clearTitles(views, EVENT_VIEW_IDS[day]);
+            clearTitles(views, ALL_DAY_EVENT_VIEW_IDS[day]);
+            clearTitles(views, TIMELINE_EVENT_VIEW_IDS[day]);
+        }
         views.setViewVisibility(
                 R.id.calendar_toolbar,
                 profile.toolbarVisible ? View.VISIBLE : View.GONE
@@ -286,7 +326,8 @@ public final class CalendarWidgetRenderer {
         views.setViewVisibility(R.id.calendar_today, secondaryVisibility);
         views.setViewVisibility(R.id.calendar_refresh, secondaryVisibility);
         views.setViewVisibility(R.id.calendar_settings, secondaryVisibility);
-        views.setTextViewText(R.id.calendar_week_label, formatWeekLabel(week));
+        views.setTextViewText(R.id.calendar_week_label, formatWeekLabel(week,
+                CalendarWidgetPreferences.mode(context, appWidgetId)));
 
         views.setOnClickPendingIntent(
                 R.id.calendar_previous,
@@ -313,6 +354,12 @@ public final class CalendarWidgetRenderer {
                 openCalendarIntent(context, appWidgetId, week.startMillis())
         );
         return views;
+    }
+
+    private static void clearTitles(RemoteViews views, int[] ids) {
+        for (int id : ids) {
+            views.setTextViewText(id, "");
+        }
     }
 
     private static void applySummary(
@@ -357,7 +404,8 @@ public final class CalendarWidgetRenderer {
                     context,
                     views,
                     EVENT_VIEW_IDS[dayIndex],
-                    timedEvents(dayEvents),
+                    dayEvents,
+                    dayStart,
                     profile
             );
         }
@@ -373,7 +421,7 @@ public final class CalendarWidgetRenderer {
             CalendarWidgetSizePolicy.Profile profile,
             CalendarDisplayRange displayRange
     ) {
-        applyHourLabels(context, views, week.timeZone(), displayRange);
+        applyHourLabels(context, views, week.timeZone(), displayRange, profile.timelineHeightDp);
         float dayWidthDp = profile.timelineDayWidthDp(mode.dayCount());
 
         for (int dayIndex = 0; dayIndex < TIMELINE_DAY_COLUMN_IDS.length; dayIndex++) {
@@ -480,7 +528,7 @@ public final class CalendarWidgetRenderer {
         CalendarEvent first = allDayEvents.get(0);
         String text = first.title;
         if (allDayEvents.size() > 1) {
-            text += " +" + (allDayEvents.size() - 1);
+            text = context.getString(R.string.calendar_widget_overflow, allDayEvents.size() - 1) + " " + text;
         }
         views.setViewVisibility(viewId, View.VISIBLE);
         views.setTextViewText(viewId, text);
@@ -523,7 +571,7 @@ public final class CalendarWidgetRenderer {
         if (allDayEvents.size() > eventCount) {
             int overflowViewId = viewIds[viewIds.length - 1];
             views.setViewVisibility(overflowViewId, View.VISIBLE);
-            views.setTextViewText(overflowViewId, "+" + (allDayEvents.size() - eventCount) + " more");
+            views.setTextViewText(overflowViewId, context.getString(R.string.calendar_widget_overflow, allDayEvents.size() - eventCount));
             views.setTextColor(overflowViewId, context.getColor(R.color.calendar_widget_secondary));
             views.setInt(overflowViewId, "setBackgroundColor", Color.TRANSPARENT);
         }
@@ -543,22 +591,22 @@ public final class CalendarWidgetRenderer {
             views.setViewVisibility(viewId, View.GONE);
         }
 
-        int renderedCount = Math.min(events.size(), viewIds.length);
+        events = CalendarTimelineLayout.fit(events, displayRange, timelineHeightDp, dayWidthDp, viewIds.length);
+        int renderedCount = events.size();
         for (int index = 0; index < renderedCount; index++) {
             CalendarTimelineLayout.PositionedEvent positioned = events.get(index);
             int viewId = viewIds[index];
             float topDp = timelineHeightDp
                     * (positioned.startMinute - displayRange.startMinute())
                     / (float) displayRange.minutesShown();
-            float naturalHeightDp = timelineHeightDp
-                    * (positioned.endMinute - positioned.startMinute)
+            float bottomDp = timelineHeightDp
+                    * (positioned.endMinute - displayRange.startMinute())
                     / (float) displayRange.minutesShown();
-            float heightDp = Math.max(12f, naturalHeightDp);
-            heightDp = Math.min(heightDp, timelineHeightDp - topDp);
-
-            float laneWidthDp = Math.max(8f, (dayWidthDp - 2f) / positioned.laneCount);
+            float heightDp = Math.round(bottomDp) - Math.round(topDp);
+            topDp = Math.round(topDp);
+            float laneWidthDp = (dayWidthDp - 2f) / positioned.laneCount;
             float leftDp = 1f + positioned.lane * laneWidthDp;
-            float widthDp = Math.max(8f, laneWidthDp - 1f);
+            float widthDp = laneWidthDp - 1f;
 
             views.setViewVisibility(viewId, View.VISIBLE);
             views.setViewLayoutMargin(
@@ -578,13 +626,14 @@ public final class CalendarWidgetRenderer {
             views.setTextViewTextSize(
                     viewId,
                     TypedValue.COMPLEX_UNIT_SP,
-                    widthDp < 45f ? 7f : 8f
+                    widthDp < 45f ? 10f : 11f
             );
             views.setTextColor(viewId, context.getColor(R.color.calendar_widget_event_text));
             views.setInt(viewId, "setBackgroundColor", pastelColor(positioned.event.color));
 
-            if (index == viewIds.length - 1 && events.size() > viewIds.length) {
-                views.setTextViewText(viewId, "+" + (events.size() - viewIds.length + 1) + " more");
+            if (positioned.hiddenCount > 0) {
+                views.setTextViewText(viewId, context.getString(R.string.calendar_widget_overflow,
+                        positioned.hiddenCount));
             } else {
                 views.setTextViewText(
                         viewId,
@@ -623,16 +672,18 @@ public final class CalendarWidgetRenderer {
         views.setViewLayoutMargin(
                 viewId,
                 RemoteViews.MARGIN_TOP,
-                topDp,
+                Math.min(topDp, timelineHeightDp - 1f),
                 TypedValue.COMPLEX_UNIT_DIP
         );
     }
 
+    @android.annotation.TargetApi(Build.VERSION_CODES.S)
     private static void applyHourLabels(
             Context context,
             RemoteViews views,
             TimeZone timeZone,
-            CalendarDisplayRange displayRange
+            CalendarDisplayRange displayRange,
+            int heightDp
     ) {
         boolean use24HourTime = android.text.format.DateFormat.is24HourFormat(context);
         SimpleDateFormat formatter = new SimpleDateFormat(use24HourTime ? "HH:mm" : "h a", Locale.getDefault());
@@ -640,15 +691,25 @@ public final class CalendarWidgetRenderer {
         Calendar hour = Calendar.getInstance(timeZone);
         hour.clear();
         hour.set(2026, Calendar.JANUARY, 1, displayRange.startHour, 0, 0);
+        // Keep the grid hourly, but give axis labels multiple rows when the
+        // selected time span would otherwise clip the text.
+        int hours = displayRange.hourCount();
+        float rowDp = heightDp / (float) hours;
+        float minimumDp = 15f * context.getResources().getConfiguration().fontScale;
+        int step = Math.max(1, (int) Math.ceil(minimumDp / rowDp));
         for (int index = 0; index < HOUR_LABEL_IDS.length; index++) {
-            boolean visible = index < displayRange.hourCount();
-            int visibility = visible ? View.VISIBLE : View.GONE;
-            views.setViewVisibility(HOUR_LABEL_IDS[index], visibility);
-            views.setViewVisibility(HOUR_ROW_IDS[index], visibility);
-            if (visible) {
-                views.setTextViewText(HOUR_LABEL_IDS[index], formatter.format(hour.getTime()));
-                hour.add(Calendar.HOUR_OF_DAY, 1);
+            views.setViewVisibility(HOUR_ROW_IDS[index], index < hours ? View.VISIBLE : View.GONE);
+            int label = HOUR_LABEL_IDS[index];
+            boolean show = index < hours && index % step == 0
+                    && (index == 0 || hours - index >= step);
+            views.setViewVisibility(label, show ? View.VISIBLE : View.GONE);
+            if (show) {
+                int end = index + step * 2 > hours ? hours : index + step;
+                int spanDp = Math.round(rowDp * end) - Math.round(rowDp * index);
+                views.setViewLayoutHeight(label, spanDp, TypedValue.COMPLEX_UNIT_DIP);
+                views.setTextViewText(label, formatter.format(hour.getTime()));
             }
+            hour.add(Calendar.HOUR_OF_DAY, 1);
         }
     }
 
@@ -658,7 +719,7 @@ public final class CalendarWidgetRenderer {
             float heightDp,
             float widthDp
     ) {
-        if (heightDp < 28f || widthDp < 50f) {
+        if (heightDp < 36f || widthDp < 50f) {
             return event.title;
         }
         java.text.DateFormat formatter = android.text.format.DateFormat.getTimeFormat(context);
@@ -701,6 +762,7 @@ public final class CalendarWidgetRenderer {
             RemoteViews views,
             int[] eventViewIds,
             List<CalendarEvent> events,
+            long dayStart,
             CalendarWidgetSizePolicy.Profile profile
     ) {
         for (int eventViewId : eventViewIds) {
@@ -717,6 +779,7 @@ public final class CalendarWidgetRenderer {
             return;
         }
 
+        events = timedEvents(events);
         int renderedEvents = events.size() > slotCount && slotCount > 1
                 ? slotCount - 1
                 : Math.min(events.size(), slotCount);
@@ -724,7 +787,7 @@ public final class CalendarWidgetRenderer {
             CalendarEvent event = events.get(index);
             int eventViewId = eventViewIds[index];
             views.setViewVisibility(eventViewId, View.VISIBLE);
-            views.setTextViewText(eventViewId, formatEvent(context, event, profile.showEventTimes));
+            views.setTextViewText(eventViewId, formatEvent(context, event, dayStart, profile.showEventTimes));
             views.setTextViewTextSize(
                     eventViewId,
                     TypedValue.COMPLEX_UNIT_SP,
@@ -741,7 +804,7 @@ public final class CalendarWidgetRenderer {
                     CalendarEvent event = events.get(0);
                     views.setTextViewText(
                             eventViewIds[0],
-                            formatEvent(context, event, false) + " +" + overflow
+                            context.getString(R.string.calendar_widget_overflow, overflow) + " " + event.title
                     );
                 }
             } else {
@@ -749,7 +812,7 @@ public final class CalendarWidgetRenderer {
                 views.setViewVisibility(overflowViewId, View.VISIBLE);
                 views.setTextViewText(
                         overflowViewId,
-                        "+" + (events.size() - renderedEvents) + " more"
+                        context.getString(R.string.calendar_widget_overflow, events.size() - renderedEvents)
                 );
                 views.setTextColor(overflowViewId, context.getColor(R.color.calendar_widget_secondary));
                 views.setInt(overflowViewId, "setBackgroundColor", Color.TRANSPARENT);
@@ -757,19 +820,14 @@ public final class CalendarWidgetRenderer {
         }
     }
 
-    private static String formatEvent(Context context, CalendarEvent event, boolean showTime) {
-        if (event.allDay) {
-            return showTime
-                    ? context.getString(R.string.calendar_widget_all_day) + "\n" + event.title
-                    : event.title;
-        }
+    private static String formatEvent(Context context, CalendarEvent event, long dayStart, boolean showTime) {
         if (!showTime) {
             return event.title;
         }
-
-        SimpleDateFormat timeFormat = new SimpleDateFormat("h:mm a", Locale.getDefault());
-        timeFormat.setTimeZone(TimeZone.getDefault());
-        return timeFormat.format(new Date(event.beginMillis)) + "\n" + event.title;
+        String start = event.beginMillis < dayStart
+                ? context.getString(R.string.calendar_widget_continue)
+                : android.text.format.DateFormat.getTimeFormat(context).format(new Date(event.beginMillis));
+        return start + "\n" + event.title;
     }
 
     private static boolean occursOnDay(
@@ -778,6 +836,9 @@ public final class CalendarWidgetRenderer {
             long dayEnd,
             TimeZone displayTimeZone
     ) {
+        if (event.endMillis <= event.beginMillis) {
+            return false;
+        }
         if (!event.allDay) {
             return event.beginMillis < dayEnd && event.endMillis > dayStart;
         }
@@ -807,16 +868,18 @@ public final class CalendarWidgetRenderer {
                 && firstDate.get(Calendar.DAY_OF_YEAR) == secondDate.get(Calendar.DAY_OF_YEAR);
     }
 
-    private static String formatWeekLabel(WeekWindow week) {
+    private static String formatWeekLabel(WeekWindow week, CalendarWidgetMode mode) {
         long start = week.startMillis();
-        long end = week.dayStartMillis(6);
+        long end = week.dayStartMillis(mode.dayCount() - 1);
         Calendar startDate = Calendar.getInstance(week.timeZone());
         startDate.setTimeInMillis(start);
         Calendar endDate = Calendar.getInstance(week.timeZone());
         endDate.setTimeInMillis(end);
         boolean sameMonth = startDate.get(Calendar.YEAR) == endDate.get(Calendar.YEAR)
                 && startDate.get(Calendar.MONTH) == endDate.get(Calendar.MONTH);
-        SimpleDateFormat startFormat = new SimpleDateFormat("MMM d", Locale.getDefault());
+        SimpleDateFormat startFormat = new SimpleDateFormat(
+                startDate.get(Calendar.YEAR) == endDate.get(Calendar.YEAR) ? "MMM d" : "MMM d, yyyy",
+                Locale.getDefault());
         SimpleDateFormat endFormat = new SimpleDateFormat(
                 sameMonth ? "d, yyyy" : "MMM d, yyyy",
                 Locale.getDefault()

@@ -1,6 +1,9 @@
 package com.cozyla.widgets.calendar;
 
 import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.net.Uri;
+import android.os.CancellationSignal;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.provider.CalendarContract;
@@ -26,7 +29,8 @@ public final class CalendarRepository {
             CalendarContract.Instances.ALL_DAY,
             CalendarContract.Instances.EVENT_COLOR,
             CalendarContract.Instances.CALENDAR_COLOR,
-            CalendarContract.Instances.CALENDAR_ID
+            CalendarContract.Instances.CALENDAR_ID,
+            CalendarContract.Instances.STATUS
     };
 
     private final ContentResolver contentResolver;
@@ -49,7 +53,7 @@ public final class CalendarRepository {
                 sortOrder
         )) {
             if (cursor == null) {
-                return calendars;
+                throw new IllegalStateException("Calendar provider unavailable");
             }
 
             while (cursor.moveToNext()) {
@@ -68,33 +72,46 @@ public final class CalendarRepository {
     public List<CalendarEvent> loadEvents(
             long beginMillis,
             long endMillis,
-            Set<Long> selectedCalendarIds
+            Set<Long> selectedCalendarIds,
+            CancellationSignal cancellation
     ) {
+        cancellation.throwIfCanceled();
         List<CalendarEvent> events = new ArrayList<>();
         if (selectedCalendarIds.isEmpty()) {
             return events;
         }
 
-        try (Cursor cursor = CalendarContract.Instances.query(
-                contentResolver,
-                INSTANCE_PROJECTION,
-                beginMillis,
-                endMillis
-        )) {
+        // Match Instances.query's visibility constraint while allowing cancellation
+        // and limiting the returned titles to the calendars selected for this widget.
+        Uri.Builder uri = CalendarContract.Instances.CONTENT_URI.buildUpon();
+        ContentUris.appendId(uri, beginMillis);
+        ContentUris.appendId(uri, endMillis);
+        String[] args = new String[selectedCalendarIds.size()];
+        int index = 0;
+        for (long id : selectedCalendarIds) {
+            args[index++] = Long.toString(id);
+        }
+        String selection = CalendarContract.Instances.VISIBLE + "=1 AND "
+                + CalendarContract.Instances.CALENDAR_ID + " IN ("
+                + android.text.TextUtils.join(",", Collections.nCopies(args.length, "?")) + ")";
+        try (Cursor cursor = contentResolver.query(uri.build(), INSTANCE_PROJECTION,
+                selection, args, null, cancellation)) {
             if (cursor == null) {
-                return events;
+                throw new IllegalStateException("Calendar instances unavailable");
             }
-
             while (cursor.moveToNext()) {
+                cancellation.throwIfCanceled();
                 long calendarId = cursor.getLong(6);
-                if (!selectedCalendarIds.contains(calendarId)) {
+                if (!selectedCalendarIds.contains(calendarId)
+                        || cursor.getInt(7) == CalendarContract.Events.STATUS_CANCELED
+                        || cursor.getLong(2) <= cursor.getLong(1)) {
                     continue;
                 }
 
                 int eventColor = cursor.isNull(4) ? 0 : cursor.getInt(4);
                 int calendarColor = cursor.isNull(5) ? Color.GRAY : cursor.getInt(5);
                 events.add(new CalendarEvent(
-                        safeText(cursor.getString(0), "Untitled event"),
+                        boundedTitle(cursor.getString(0)),
                         cursor.getLong(1),
                         cursor.getLong(2),
                         cursor.getInt(3) != 0,
@@ -114,6 +131,13 @@ public final class CalendarRepository {
             }
         });
         return events;
+    }
+
+    private static String boundedTitle(String raw) {
+        String title = safeText(raw, "Untitled event");
+        // Bound the parcel even if every visible day contains unusually long titles.
+        return title.length() > 120 ? title.substring(0, Character.isHighSurrogate(
+                title.charAt(119)) ? 119 : 120) + "\u2026" : title;
     }
 
     private static String safeText(String value, String fallback) {

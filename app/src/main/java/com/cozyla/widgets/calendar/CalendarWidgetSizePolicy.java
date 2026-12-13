@@ -1,22 +1,52 @@
 package com.cozyla.widgets.calendar;
 
 import android.appwidget.AppWidgetManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.util.SizeF;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 public final class CalendarWidgetSizePolicy {
     private CalendarWidgetSizePolicy() {
     }
 
+    // Some hosts omit sizes, supply zero dimensions, or repeat a size. Bound the
+    // number of RemoteViews variants because they share a single binder transaction.
+    @SuppressWarnings("deprecation")
+    static Set<SizeF> exactSizes(Bundle options) {
+        Set<SizeF> result = new LinkedHashSet<>();
+        if (Build.VERSION.SDK_INT >= 31 && options != null) {
+            List<SizeF> sizes = options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
+            if (sizes != null) {
+                for (SizeF size : sizes) {
+                    if (size != null && size.getWidth() >= 1 && size.getHeight() >= 1) {
+                        result.add(size);
+                    }
+                    if (result.size() > 4) {
+                        return java.util.Collections.emptySet();
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
     public static Profile fromOptions(Bundle options) {
-        int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 620);
-        int height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 300);
-        return fromDimensions(width, height);
+        if (options == null) {
+            return fromDimensions(300, 120);
+        }
+        int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300);
+        int height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 120);
+        return fromDimensions(width > 0 ? width : 300, height > 0 ? height : 120);
     }
 
     public static Profile fromDimensions(int widthDp, int heightDp) {
         boolean toolbarVisible = heightDp >= 160;
-        boolean secondaryActionsVisible = toolbarVisible && widthDp >= 560;
-        boolean showEventTimes = widthDp >= 500 && heightDp >= 190;
+        boolean secondaryActionsVisible = toolbarVisible && widthDp >= 460;
+        boolean showEventTimes = widthDp >= 460 && heightDp >= 190;
         boolean timelineVisible = widthDp >= 500 && heightDp >= 360;
         int maxEventsPerDay;
 
