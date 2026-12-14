@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="200dp" android:height="100dp" android:viewportWidth="360" android:viewportHeight="180">
+  <path android:fillColor="@color/countdown_background_start" android:pathData="M15,0H345Q360,0 360,15V165Q360,180 345,180H15Q0,180 0,165V15Q0,0 15,0Z" />
+  <path android:fillColor="@color/countdown_panel" android:pathData="M14,6H346Q354,6 354,14V81Q354,89 346,89H14Q6,89 6,81V14Q6,6 14,6Z" />
+  <path android:strokeColor="@color/countdown_dark" android:strokeWidth="6" android:fillColor="#00000000"
+    android:pathData="M101,24H125V71H101ZM162,24H139V47H162V71H139M179,36V42M179,55V61M196,24H220V71H196ZM234,24H258V71H234Z" />
+  <path android:fillColor="#3A4E82" android:pathData="M6,94h84v37H6ZM94,94h84v37H94ZM182,94h84v37H182ZM270,94h84v37H270ZM212,136h142v38H212Z" />
+  <path android:fillColor="#FFE06A" android:pathData="M6,136h202v38H6Z" />
+  <path android:strokeColor="#FFFFFF" android:strokeWidth="3" android:fillColor="#00000000"
+    android:pathData="M39,112h18M127,112h18M136,103v18M215,112h18M303,112h18M312,103v18M258,155h50" />
+  <path android:fillColor="@color/countdown_dark" android:pathData="M100,145l16,10l-16,10Z" />
+</vector>

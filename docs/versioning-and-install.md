@@ -16,9 +16,9 @@ Project policy:
 
 Current release:
 
-- `versionCode = 38`
-- `versionName = "0.12.12"`
-- Purpose: align appointment and hour positions on oversized hosts, soften calendar styling at all sizes and request local calendar refreshes every five minutes while awake.
+- `versionCode = 39`
+- `versionName = "0.13.0"`
+- Purpose: fix delayed Countdown starts, count down in the launcher, and play a horn at zero. On Android 12+ check Alarms & reminders access before testing.
 
 ## Install Path
 

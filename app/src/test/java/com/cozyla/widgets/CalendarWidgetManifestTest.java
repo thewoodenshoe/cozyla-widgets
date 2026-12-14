@@ -41,6 +41,7 @@ public class CalendarWidgetManifestTest {
         assertTrue(Arrays.asList(info.requestedPermissions).contains(Manifest.permission.INTERNET));
         assertTrue(Arrays.asList(info.requestedPermissions).contains(Manifest.permission.ACCESS_NETWORK_STATE));
         assertTrue(Arrays.asList(info.requestedPermissions).contains(Manifest.permission.VIBRATE));
+        assertTrue(Arrays.asList(info.requestedPermissions).contains(Manifest.permission.SCHEDULE_EXACT_ALARM));
         assertTrue(Arrays.asList(info.requestedPermissions).contains(Manifest.permission.RECEIVE_BOOT_COMPLETED));
         assertFalse((info.applicationInfo.flags & ApplicationInfo.FLAG_ALLOW_BACKUP) != 0);
         assertFalse((info.applicationInfo.flags & ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC) != 0);
@@ -96,10 +97,10 @@ public class CalendarWidgetManifestTest {
                 info.activities,
                 "com.cozyla.widgets.chores.ChoreWheelSpinActivity"
         ).exported);
-        assertTrue(component(
-                info.activities,
-                "com.cozyla.widgets.countdown.CountdownActionActivity"
-        ).exported);
+        ActivityInfo countdownControls = component(info.activities,
+                "com.cozyla.widgets.countdown.CountdownActionActivity");
+        assertFalse(countdownControls.exported);
+        assertFalse(context.getPackageName().equals(countdownControls.taskAffinity));
         ServiceInfo jobService = service(
                 info.services,
                 "com.cozyla.widgets.calendar.CalendarWidgetUpdateJobService"
