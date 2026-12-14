@@ -42,9 +42,9 @@ This is a public repository. Security and privacy checks are release blockers, n
 - Keep calendar access read-only. Do not persist event titles, descriptions, account names, or authentication material. App-private widget preferences must remain excluded from backup.
 - Prefer Android-owned account sync for Google Calendar. Do not add direct Google credential collection, OAuth client secrets, or cloud API setup unless a documented product requirement beats the added security risk.
 - Pin downloaded build tooling and CI actions to checksums or immutable commit SHAs. Review dependency changes and avoid adding libraries for trivial functionality.
-- Run `scripts/check-repo-privacy.sh` and `scripts/check-repo-privacy.sh --history` before every public push. A failure blocks publication.
+- Run `scripts/check-repo-privacy.sh` and `scripts/check-repo-privacy.sh --history` before every public push. A failure blocks publication. The single already-public author flagged as a warning in the script is not a failure. Do not extend this exception.
 - Run unit tests, lint, and assembly after security-sensitive manifest, permission, storage, intent, dependency, or build changes.
-- Use a GitHub noreply email for commits. Never rewrite or force-push shared public history without explicit approval.
+- Use a GitHub noreply email for commits, including an explicit verified noreply author address for squash merges. Verify the merged commit and CI on main. Never rewrite or force-push shared public history without explicit approval.
 - After the one-time sanitized bootstrap, publish changes on a `codex/` or contributor branch through a pull request. Do not push directly to protected `main`.
 - Report suspected vulnerabilities privately according to `SECURITY.md`; do not expose exploit details in a public issue.
 
