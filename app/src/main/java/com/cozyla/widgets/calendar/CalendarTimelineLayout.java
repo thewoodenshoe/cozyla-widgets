@@ -20,37 +20,26 @@ public final class CalendarTimelineLayout {
     ) {
         int startMinute = displayRange.startMinute();
         int endMinute = displayRange.endMinute();
-        long displayStartMillis = atHour(dayStartMillis, displayRange.startHour, timeZone);
-        long displayEndMillis = displayRange.endHour == 24
-                ? dayEndMillis
-                : atHour(dayStartMillis, displayRange.endHour, timeZone);
         List<PositionedEvent> positioned = new ArrayList<>();
 
         for (CalendarEvent event : events) {
-            if (event.allDay
-                    || event.endMillis <= displayStartMillis
-                    || event.beginMillis >= displayEndMillis) {
+            if (event.allDay || event.isOngoing(dayStartMillis, dayEndMillis)
+                    || event.endMillis <= event.beginMillis
+                    || event.endMillis <= dayStartMillis || event.beginMillis >= dayEndMillis) {
                 continue;
             }
 
-            long clippedStart = Math.max(event.beginMillis, displayStartMillis);
-            long clippedEnd = Math.min(event.endMillis, displayEndMillis);
-            int eventStartMinute = clippedStart == displayStartMillis
-                    ? startMinute
-                    : minuteOfDay(clippedStart, timeZone);
-            int eventEndMinute = clippedEnd == displayEndMillis
-                    ? endMinute
-                    : minuteOfDay(clippedEnd, timeZone);
-
-            eventStartMinute = clamp(eventStartMinute, startMinute, endMinute);
-            eventEndMinute = clamp(eventEndMinute, startMinute, endMinute);
-            if (eventEndMinute <= eventStartMinute) {
-                int elapsedMinutes = (int) Math.ceil((clippedEnd - clippedStart) / 60_000d);
-                eventEndMinute = Math.min(
-                        endMinute,
-                        eventStartMinute + Math.max(1, elapsedMinutes)
-                );
+            // Clip in wall-clock minutes. Setting a Calendar to 1 or 2 AM can select
+            // the second occurrence of a repeated hour or normalize a missing one.
+            long start = Math.max(dayStartMillis, event.beginMillis);
+            long end = Math.min(dayEndMillis, event.endMillis);
+            int localStart = minuteOfDay(start, timeZone);
+            int localEnd = end == dayEndMillis ? 1440 : minuteOfDay(end - 1, timeZone) + 1;
+            if (localEnd <= localStart) {
+                localEnd = localStart + (int) Math.ceil((end - start) / 60_000d);
             }
+            int eventStartMinute = Math.max(localStart, startMinute);
+            int eventEndMinute = Math.min(localEnd, endMinute);
             if (eventEndMinute > eventStartMinute) {
                 positioned.add(new PositionedEvent(event, eventStartMinute, eventEndMinute));
             }
@@ -72,6 +61,55 @@ public final class CalendarTimelineLayout {
         });
         assignOverlapLanes(positioned);
         return positioned;
+    }
+
+    // A short event still needs a readable chip. Allocate lanes for the actual
+    // painted rectangles, including chips moved up against the bottom edge.
+    static List<PositionedEvent> fit(List<PositionedEvent> events, CalendarDisplayRange range,
+                                     int heightDp, float dayWidthDp, int slots) {
+        int minMinutes = (int) Math.ceil(16d * range.minutesShown() / heightDp);
+        List<PositionedEvent> blocks = new ArrayList<>();
+        for (PositionedEvent event : events) {
+            int start = Math.min(event.startMinute, range.endMinute() - minMinutes);
+            blocks.add(new PositionedEvent(event.event, start, Math.max(event.endMinute, start + minMinutes)));
+        }
+        assignOverlapLanes(blocks);
+        int lanes = Math.max(1, (int) ((dayWidthDp - 2) / 28));
+        List<PositionedEvent> visible = new ArrayList<>();
+        for (int i = 0; i < blocks.size();) {
+            int end = i + 1;
+            int until = blocks.get(i).endMinute;
+            while (end < blocks.size() && blocks.get(end).startMinute < until) {
+                until = Math.max(until, blocks.get(end++).endMinute);
+            }
+            int count = blocks.get(i).laneCount;
+            boolean crowded = count > lanes;
+            PositionedEvent overflow = null;
+            for (int n = i; n < end; n++) {
+                PositionedEvent block = blocks.get(n);
+                block.laneCount = Math.min(count, lanes);
+                if (crowded && block.lane >= lanes - 1) {
+                    if (overflow == null) {
+                        overflow = block;
+                        overflow.lane = lanes - 1;
+                        visible.add(overflow);
+                    }
+                    overflow.hiddenCount++;
+                } else {
+                    visible.add(block);
+                }
+            }
+            i = end;
+        }
+        if (visible.size() > slots) {
+            int hidden = 0;
+            for (int i = slots - 1; i < visible.size(); i++) {
+                hidden += Math.max(1, visible.get(i).hiddenCount);
+            }
+            visible.get(slots - 1).hiddenCount = hidden;
+            visible.subList(slots, visible.size()).clear();
+        }
+        return visible;
     }
 
     private static void assignOverlapLanes(List<PositionedEvent> events) {
@@ -111,30 +149,17 @@ public final class CalendarTimelineLayout {
         }
     }
 
-    private static long atHour(long dayStartMillis, int hour, TimeZone timeZone) {
-        Calendar calendar = Calendar.getInstance(timeZone);
-        calendar.setTimeInMillis(dayStartMillis);
-        calendar.set(Calendar.HOUR_OF_DAY, hour);
-        calendar.set(Calendar.MINUTE, 0);
-        calendar.set(Calendar.SECOND, 0);
-        calendar.set(Calendar.MILLISECOND, 0);
-        return calendar.getTimeInMillis();
-    }
-
     private static int minuteOfDay(long timeMillis, TimeZone timeZone) {
         Calendar calendar = Calendar.getInstance(timeZone);
         calendar.setTimeInMillis(timeMillis);
         return calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE);
     }
 
-    private static int clamp(int value, int minimum, int maximum) {
-        return Math.max(minimum, Math.min(maximum, value));
-    }
-
     public static final class PositionedEvent {
         public final CalendarEvent event;
         public final int startMinute;
         public final int endMinute;
+        int hiddenCount;
         public int lane;
         public int laneCount = 1;
 

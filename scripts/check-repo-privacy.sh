@@ -18,10 +18,7 @@ while IFS= read -r -d '' file; do
 done < <(git ls-files --cached --others --exclude-standard -z)
 
 if [[ "${1:-}" == "--history" ]]; then
-  PUBLIC_REVISIONS="$(git rev-list --branches --tags)"
-  if [[ -z "$PUBLIC_REVISIONS" ]]; then
-    PUBLIC_REVISIONS="$(git rev-parse HEAD)"
-  fi
+  PUBLIC_REVISIONS="$(git rev-list HEAD --branches --tags)"
 
   while IFS= read -r match; do
     [[ -z "$match" ]] && continue
@@ -32,13 +29,29 @@ if [[ "${1:-}" == "--history" ]]; then
       ':!scripts/check-repo-privacy.sh' 2>/dev/null || true
   )
 
-  while IFS=$'\t' read -r commit email; do
-    if [[ ! "$email" =~ @users\.noreply\.github\.com$ \
-      && ! "$email" =~ @example\.invalid$ ]]; then
-      echo "Commit exposes a non-noreply email: $commit"
+  # One previously published squash commit has a known author address.
+  # Only the author metadata of this immutable object is grandfathered.
+  LEGACY_AUTHOR_COMMIT=92b9d83154472193015a3a2c9f203996e564dd7d
+  private_email() {
+    [[ "$1" =~ @users\.noreply\.github\.com$ || "$1" =~ @example\.invalid$ ||
+       "$1" == "noreply@github.com" ]]
+  }
+
+  IDENTITIES="$(git log HEAD --branches --tags --format='%H%x09%ae%x09%ce')"
+  while IFS=$'\t' read -r commit author committer; do
+    if ! private_email "$author"; then
+      if [[ "$commit" == "$LEGACY_AUTHOR_COMMIT" ]]; then
+        echo "Warning: historical author address in already-public commit $commit"
+      else
+        echo "Non-noreply author email: $commit"
+        FAILED=1
+      fi
+    fi
+    if ! private_email "$committer"; then
+      echo "Non-noreply committer email: $commit"
       FAILED=1
     fi
-  done < <(git log --branches --tags --format='%H%x09%ae')
+  done <<< "$IDENTITIES"
 fi
 
 if (( FAILED != 0 )); then

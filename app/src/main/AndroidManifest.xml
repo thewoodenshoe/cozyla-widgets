@@ -6,6 +6,12 @@
   <uses-permission android:name="android.permission.VIBRATE" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+  <!-- Android 14 checks that a calendar sync adapter is visible to the caller. -->
+  <queries>
+    <package android:name="com.google.android.calendar" />
+    <package android:name="com.google.android.syncadapters.calendar" />
+  </queries>
+
   <application
     android:allowBackup="false"
     android:icon="@mipmap/ic_launcher"
@@ -120,6 +126,9 @@
       android:exported="false"
       android:label="@string/calendar_widget_name">
       <intent-filter>
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.DATE_CHANGED" />
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>
       <meta-data

@@ -6,22 +6,27 @@ This project is a catalog of Android widgets. Each widget should be independentl
 
 | ID | Name | Version | Provider | Layout | Status |
 | --- | --- | --- | --- | --- | --- |
-| `clock` | Clock | 0.12.6 | `com.cozyla.widgets.clock.ClockWidgetProvider` | `widget_clock.xml` | MVP |
-| `calendar` | Week Calendar | 0.12.6 | `com.cozyla.widgets.calendar.CalendarWidgetProvider` | `widget_calendar.xml` | Device verified |
-| `quote` | Quote of the Day | 0.12.6 | `com.cozyla.widgets.quote.QuoteWidgetProvider` | `widget_quote.xml` | MVP |
-| `chores` | Chore Wheel | 0.12.6 | `com.cozyla.widgets.chores.ChoreWheelProvider` | `widget_chore_wheel.xml` | MVP |
-| `countdown` | Countdown | 0.12.6 | `com.cozyla.widgets.countdown.CountdownWidgetProvider` | `widget_countdown.xml` | MVP |
-| `weather` | Weather | 0.12.6 | `com.cozyla.widgets.weather.WeatherWidgetProvider` | `widget_weather.xml` | MVP |
-| `photos` | Photo Frame | 0.12.6 | `com.cozyla.widgets.photos.PhotoFrameWidgetProvider` | `widget_photo_frame.xml` | MVP |
+| `clock` | Clock | 0.12.12 | `com.cozyla.widgets.clock.ClockWidgetProvider` | `widget_clock.xml` | MVP |
+| `calendar` | Week Calendar | 0.12.12 | `com.cozyla.widgets.calendar.CalendarWidgetProvider` | `widget_calendar.xml` | Android 14 emulator and Cozyla tested |
+| `quote` | Quote of the Day | 0.12.12 | `com.cozyla.widgets.quote.QuoteWidgetProvider` | `widget_quote.xml` | MVP |
+| `chores` | Chore Wheel | 0.12.12 | `com.cozyla.widgets.chores.ChoreWheelProvider` | `widget_chore_wheel.xml` | MVP |
+| `countdown` | Countdown | 0.12.12 | `com.cozyla.widgets.countdown.CountdownWidgetProvider` | `widget_countdown.xml` | MVP |
+| `weather` | Weather | 0.12.12 | `com.cozyla.widgets.weather.WeatherWidgetProvider` | `widget_weather.xml` | MVP |
+| `photos` | Photo Frame | 0.12.12 | `com.cozyla.widgets.photos.PhotoFrameWidgetProvider` | `widget_photo_frame.xml` | MVP |
 
 ## Week Calendar
 
 - Monday-first Week and Monday-Friday Workweek modes
-- per-widget selection across all calendars synced through Android
+- explicit selection per widget from visible Android calendars, initially none selected
 - compact, wide-short, square, default, and large-tablet size policies
-- configurable whole-hour timeline on large placements, defaulting to 6:00 AM-midnight
+- configurable whole-hour timeline on Android 12+ at 500 x 360 dp or larger, defaulting to 6:00 AM-midnight
 - shorter timeline ranges enlarge each hour and event while preserving overlap lanes and compact all-day strips
 - previous, today, next, refresh, open-calendar, and reconfigure actions
+- manual refresh requests [Android account sync](https://developer.android.com/reference/android/content/ContentResolver#requestSync(android.accounts.Account,java.lang.String,android.os.Bundle)) for selected visible calendars with sync enabled. On API 33+, use the system account chooser in widget settings for accounts not yet visible to the app. On API 34+ also check for a visible calendar sync adapter. Request status is not proof of a completed cloud sync.
+- on Android 7+ a [content trigger](https://developer.android.com/reference/android/app/job/JobInfo.Builder#addTriggerContentUri(android.app.job.JobInfo.TriggerContentUri)) rereads local changes. A shared five-minute [non-waking alarm](https://developer.android.com/reference/android/app/AlarmManager#setRepeating(int,long,long,android.app.PendingIntent)) requests local reads on all supported versions. It is inexact and can be delayed. The launcher timer remains a fallback. Only manual Refresh requests account sync.
+- matching Google invitations with the same organizer, source ID, title and occurrence across selected calendars count once. Do not merge on title or time alone.
+- **Hide events on this widget** stores only opaque, per-widget keys for selected entries. The list uses the displayed week. Hiding a series applies across weeks; a distinct exception or rescheduled event may reappear. **Show all** restores every hidden item on this widget. Providers without source metadata can still display events.
+- timed spans covering a whole local day or lasting at least 48 hours are counted above the grid. Real all-day events retain their UTC dates.
 - `CalendarContract.Instances` queries performed off the main thread through `JobScheduler`
 
 Direct Google OAuth is intentionally not embedded in the widget. Android owns account authentication and calendar synchronization; the widget receives read-only access after the user grants `READ_CALENDAR` in its configuration Activity.

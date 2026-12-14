@@ -1,8 +1,11 @@
 package com.cozyla.widgets;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProviderInfo;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.widget.Spinner;
@@ -13,11 +16,13 @@ import com.cozyla.widgets.calendar.CalendarDisplayRange;
 import com.cozyla.widgets.calendar.CalendarWidgetConfigureActivity;
 import com.cozyla.widgets.calendar.CalendarWidgetMode;
 import com.cozyla.widgets.calendar.CalendarWidgetPreferences;
+import com.cozyla.widgets.calendar.CalendarWidgetProvider;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 
 import java.util.Collections;
 
@@ -26,8 +31,21 @@ public class CalendarWidgetConfigureActivityTest {
     private static final int WIDGET_ID = 9108;
 
     @Test
+    public void rejectsUnboundWidgetIds() {
+        Context context = ApplicationProvider.getApplicationContext();
+        Intent intent = new Intent(context, CalendarWidgetConfigureActivity.class)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, WIDGET_ID);
+        CalendarWidgetConfigureActivity activity = Robolectric.buildActivity(
+                CalendarWidgetConfigureActivity.class, intent).create().get();
+        assertTrue(activity.isFinishing());
+    }
+
+    @Test
     public void restoresTimelineRangeIntoHourSelectors() {
         Context context = ApplicationProvider.getApplicationContext();
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.provider = new ComponentName(context, CalendarWidgetProvider.class);
+        Shadows.shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(WIDGET_ID, info);
         CalendarWidgetPreferences.save(
                 context,
                 WIDGET_ID,

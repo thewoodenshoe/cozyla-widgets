@@ -8,16 +8,40 @@
 
   <string name="calendar_widget_name">Week Calendar</string>
   <string name="calendar_widget_description">Resizable Monday-first week or workweek calendar</string>
+  <string name="calendar_widget_setup">Tap to choose calendars</string>
+  <plurals name="calendar_widget_ongoing">
+    <item quantity="one">%1$d ongoing</item>
+    <item quantity="other">%1$d ongoing</item>
+  </plurals>
+  <string name="calendar_widget_continue">Continues</string>
+  <string name="calendar_widget_overflow">+%1$d</string>
   <string name="calendar_widget_loading">Loading calendars&#8230;</string>
-  <string name="calendar_widget_permission_required">Calendar access required</string>
+  <string name="calendar_widget_permission_required">Tap to allow calendar access</string>
   <string name="calendar_widget_no_events">No events</string>
-  <string name="calendar_widget_update_failed">Calendar unavailable. Tap refresh.</string>
+  <string name="calendar_widget_update_failed">Calendar unavailable. Tap to retry.</string>
   <string name="calendar_widget_all_day">All day</string>
-  <string name="calendar_widget_all_day_short">ALL DAY</string>
   <string name="calendar_widget_today">Today</string>
   <string name="calendar_widget_previous_week">Previous week</string>
   <string name="calendar_widget_next_week">Next week</string>
+  <string name="calendar_widget_refreshing">Refreshing calendar&#8230;</string>
+  <string name="calendar_widget_checked">Checked device at %1$s</string>
   <string name="calendar_widget_refresh">Refresh calendar</string>
+  <string name="calendar_sync_requested">Sync requested at %1$s</string>
+  <string name="calendar_sync_local">Device only at %1$s</string>
+  <string name="calendar_sync_access">Sync access needed in settings</string>
+  <string name="calendar_sync_partial">Sync request incomplete</string>
+  <string name="calendar_config_visibility">Hide events on this widget</string>
+  <string name="calendar_config_visibility_title">Hide from this widget</string>
+  <string name="calendar_config_visibility_series">%1$s (series)</string>
+  <string name="calendar_config_visibility_item">%1$s: %2$s</string>
+  <string name="calendar_config_visibility_restore">Show all</string>
+  <string name="calendar_config_visibility_empty">No events available for this week.</string>
+  <string name="calendar_config_visibility_error">Could not load events. Try again.</string>
+  <string name="calendar_config_sync_access">Allow account refresh</string>
+  <string name="calendar_config_sync_choose">Choose an account for calendar refresh. Android shares its name with Cozyla Widgets.</string>
+  <string name="calendar_config_sync_more">Some selected accounts still need access.</string>
+  <string name="calendar_config_sync_already">Account access is ready. Save and tap Refresh.</string>
+  <string name="calendar_config_sync_unavailable">No available sync service for this selection. Check Android Calendar sync.</string>
   <string name="calendar_widget_settings">Calendar widget settings</string>
 
   <string name="calendar_config_title">Week Calendar</string>
@@ -34,11 +58,13 @@
   <string name="calendar_config_loading">Loading synced calendars&#8230;</string>
   <string name="calendar_config_permission_explanation">Calendar access is required to show events in the widget. Accounts stay managed by Android and Google Calendar.</string>
   <string name="calendar_config_permission_denied">Calendar access is off. Grant access to choose synced calendars.</string>
-  <string name="calendar_config_no_calendars">No visible calendars were found. Add a Google account to Android and enable Calendar sync, then reopen this setup.</string>
+  <string name="calendar_config_no_calendars">No visible calendars were found. Add a Google account to Android and enable Calendar sync, then tap Retry.</string>
   <string name="calendar_config_load_failed">Calendars could not be loaded. Check Android Calendar sync and try again.</string>
   <string name="calendar_config_select_one">Select at least one calendar.</string>
   <string name="calendar_config_grant_access">Grant calendar access</string>
   <string name="calendar_config_cancel">Cancel</string>
+  <string name="calendar_config_settings">Open app settings</string>
+  <string name="calendar_config_retry">Retry</string>
   <string name="calendar_config_save">Add widget</string>
   <string name="calendar_config_update">Save changes</string>
 

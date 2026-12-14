@@ -19,6 +19,40 @@ public class CalendarTimelineLayoutTest {
     private static final TimeZone TIME_ZONE = TimeZone.getTimeZone("America/New_York");
 
     @Test
+    public void rejectsBackwardsAndEmptyIntervals() {
+        long start = time(2026, 5, 22, 0, 0);
+        long noon = time(2026, 5, 22, 12, 0);
+        assertEquals(0, CalendarTimelineLayout.position(Arrays.asList(
+                event("Invalid", noon, noon - 1, false),
+                event("Empty", noon, noon, false)
+        ), start, time(2026, 5, 23, 0, 0), TIME_ZONE, CalendarDisplayRange.defaults()).size());
+    }
+
+    @Test
+    public void repeatedHourRetainsBothOccurrencesWithinOneToTwoRange() {
+        long second = time(2026, 10, 1, 1, 10);
+        long first = second - 3_600_000;
+        List<CalendarTimelineLayout.PositionedEvent> result = CalendarTimelineLayout.position(
+                Arrays.asList(event("A", first, first + 600_000, false),
+                        event("B", second, second + 600_000, false)),
+                time(2026, 10, 1, 0, 0), time(2026, 10, 2, 0, 0),
+                TIME_ZONE, CalendarDisplayRange.of(1, 2));
+        assertEquals(2, result.size());
+        assertPosition(result.get(0), "A", 70, 80, 0, 2);
+        assertPosition(result.get(1), "B", 70, 80, 1, 2);
+    }
+
+    @Test
+    public void skippedHourDoesNotInventEventsAtTwoWhenClockJumpsToThree() {
+        long three = time(2026, 2, 8, 3, 0);
+        List<CalendarTimelineLayout.PositionedEvent> result = CalendarTimelineLayout.position(
+                Arrays.asList(event("After", three, three + 600_000, false)),
+                time(2026, 2, 8, 0, 0), time(2026, 2, 9, 0, 0),
+                TIME_ZONE, CalendarDisplayRange.of(2, 4));
+        assertPosition(result.get(0), "After", 180, 190, 0, 1);
+    }
+
+    @Test
     public void clipsEventsToSixAmAndMidnightAndExcludesAllDayEvents() {
         long dayStart = time(2026, 5, 22, 0, 0);
         long dayEnd = time(2026, 5, 23, 0, 0);

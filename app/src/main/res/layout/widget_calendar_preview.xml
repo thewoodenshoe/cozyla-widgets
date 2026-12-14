@@ -5,7 +5,7 @@
   android:layout_height="match_parent"
   android:background="@drawable/calendar_widget_background"
   android:orientation="vertical"
-  android:padding="8dp"
+  android:padding="12dp"
   tools:ignore="HardcodedText">
 
   <TextView
@@ -26,7 +26,7 @@
     android:orientation="horizontal">
 
     <LinearLayout style="@style/CalendarWidgetDayColumn">
-      <TextView style="@style/CalendarWidgetDayLabel" android:text="MON\n22" />
+      <TextView style="@style/CalendarWidgetDayLabel" android:background="@drawable/calendar_today_background" android:textColor="@color/calendar_widget_today_text" android:text="MON\n22" />
       <TextView style="@style/CalendarWidgetEvent" android:text="9:00 Team sync" android:visibility="visible" />
       <TextView style="@style/CalendarWidgetEvent" android:text="1:30 Review" android:visibility="visible" />
     </LinearLayout>
@@ -49,7 +49,7 @@
     </LinearLayout>
     <LinearLayout style="@style/CalendarWidgetDayColumn">
       <TextView style="@style/CalendarWidgetDayLabel" android:text="SAT\n27" />
-      <TextView style="@style/CalendarWidgetEvent" android:text="No events" android:visibility="visible" />
+      <TextView style="@style/CalendarWidgetEvent" android:background="@null" android:textColor="@color/calendar_widget_secondary" android:text="No events" android:visibility="visible" />
     </LinearLayout>
     <LinearLayout style="@style/CalendarWidgetDayColumn">
       <TextView style="@style/CalendarWidgetDayLabel" android:text="SUN\n28" />

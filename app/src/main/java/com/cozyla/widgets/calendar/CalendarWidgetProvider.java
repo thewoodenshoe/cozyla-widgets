@@ -1,11 +1,16 @@
 package com.cozyla.widgets.calendar;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.widget.Toast;
+
+import com.cozyla.widgets.R;
 
 public final class CalendarWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_PREVIOUS_WEEK = "com.cozyla.widgets.calendar.PREVIOUS_WEEK";
@@ -31,6 +36,11 @@ public final class CalendarWidgetProvider extends AppWidgetProvider {
     }
 
     @Override
+    public void onDisabled(Context context) {
+        CalendarWidgetUpdateScheduler.stopWatching(context);
+    }
+
+    @Override
     public void onDeleted(Context context, int[] appWidgetIds) {
         for (int appWidgetId : appWidgetIds) {
             CalendarWidgetUpdateScheduler.cancel(context, appWidgetId);
@@ -41,6 +51,26 @@ public final class CalendarWidgetProvider extends AppWidgetProvider {
     @Override
     public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
+        if (CalendarWidgetUpdateScheduler.ACTION_TICK.equals(action)) {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            int[] ids = manager.getAppWidgetIds(new ComponentName(context, CalendarWidgetProvider.class));
+            boolean active = false;
+            for (int id : ids) {
+                if (CalendarWidgetPreferences.isConfigured(context, id)) {
+                    active = true;
+                    updateWidget(context, manager, id);
+                }
+            }
+            if (!active) {
+                CalendarWidgetUpdateScheduler.stopWatching(context);
+            }
+            return;
+        }
+        if (Intent.ACTION_TIMEZONE_CHANGED.equals(action) || Intent.ACTION_TIME_CHANGED.equals(action)
+                || Intent.ACTION_DATE_CHANGED.equals(action)) {
+            refreshAllWidgets(context);
+            return;
+        }
         if (ACTION_PREVIOUS_WEEK.equals(action)
                 || ACTION_NEXT_WEEK.equals(action)
                 || ACTION_TODAY.equals(action)
@@ -58,7 +88,11 @@ public final class CalendarWidgetProvider extends AppWidgetProvider {
                     CalendarWidgetPreferences.resetWeekOffset(context, appWidgetId);
                 }
 
-                updateWidget(context, AppWidgetManager.getInstance(context), appWidgetId);
+                boolean manual = ACTION_REFRESH.equals(action);
+                if (manual) {
+                    Toast.makeText(context, R.string.calendar_widget_refreshing, Toast.LENGTH_SHORT).show();
+                }
+                updateWidget(context, AppWidgetManager.getInstance(context), appWidgetId, manual);
             }
             return;
         }
@@ -75,8 +109,22 @@ public final class CalendarWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private static void updateWidget(Context context, AppWidgetManager manager, int appWidgetId) {
-        manager.updateAppWidget(appWidgetId, CalendarWidgetRenderer.loading(context, appWidgetId));
-        CalendarWidgetUpdateScheduler.schedule(context, appWidgetId);
+    static void updateWidget(Context context, AppWidgetManager manager, int appWidgetId) {
+        updateWidget(context, manager, appWidgetId, false);
+    }
+
+    private static void updateWidget(Context context, AppWidgetManager manager, int appWidgetId,
+                                     boolean manual) {
+        if (!CalendarWidgetPreferences.isConfigured(context, appWidgetId)
+                || CalendarWidgetPreferences.calendarIds(context, appWidgetId).isEmpty()) {
+            manager.updateAppWidget(appWidgetId, CalendarWidgetRenderer.setup(context, appWidgetId));
+        } else if (context.checkSelfPermission(Manifest.permission.READ_CALENDAR)
+                != PackageManager.PERMISSION_GRANTED) {
+            CalendarWidgetUpdateScheduler.cancel(context, appWidgetId);
+            CalendarWidgetUpdateScheduler.stopWatching(context);
+            manager.updateAppWidget(appWidgetId, CalendarWidgetRenderer.permissionRequired(context, appWidgetId));
+        } else if (!CalendarWidgetUpdateScheduler.schedule(context, appWidgetId, manual)) {
+            manager.updateAppWidget(appWidgetId, CalendarWidgetRenderer.updateFailed(context, appWidgetId));
+        }
     }
 }

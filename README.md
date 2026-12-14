@@ -10,13 +10,13 @@ One install adds all of these widgets:
 
 | Widget | Version | What it does | Setup needed |
 | --- | --- | --- | --- |
-| Clock | 0.12.6 | Shows the current time and date. | None. |
-| Week Calendar | 0.12.6 | Shows a Monday-first Week or Workweek calendar from calendars already synced on the tablet. | Add your Google account to Android and allow calendar access. |
-| Quote of the Day | 0.12.6 | Fetches a daily quote with author attribution and keeps a built-in fallback quote. | Internet helps, but it still shows a built-in quote if offline. |
-| Chore Wheel | 0.12.6 | Lets you enter chores and tap the wheel center to launch a casino-style animated picker. | Enter 2 to 8 chores. Slot 8 can optionally be green `No chores`. |
-| Countdown | 0.12.6 | Kitchen timer with minutes, seconds, Start, Pause, Reset, live second display, and a done beep. | None. |
-| Weather | 0.12.6 | Shows weather, UV strength, tides, and a graphical moon phase. | Search for a city. Default is Charleston, SC. Add a NOAA tide station only if you want tide cards. |
-| Photo Frame | 0.12.6 | Shows one selected photo or a slideshow from photos picked on the tablet. | Pick photos through Android's photo picker or file browser. |
+| Clock | 0.12.12 | Shows the current time and date. | None. |
+| Week Calendar | 0.12.12 | Shows a Monday-first Week or Workweek calendar from calendars already synced on the tablet. | Add your Google account to Android and allow calendar access. |
+| Quote of the Day | 0.12.12 | Fetches a daily quote with author attribution and keeps a built-in fallback quote. | Internet helps, but it still shows a built-in quote if offline. |
+| Chore Wheel | 0.12.12 | Lets you enter chores and tap the wheel center to launch a casino-style animated picker. | Enter 2 to 8 chores. Slot 8 can optionally be green `No chores`. |
+| Countdown | 0.12.12 | Kitchen timer with minutes, seconds, Start, Pause, Reset, live second display, and a done beep. | None. |
+| Weather | 0.12.12 | Shows weather, UV strength, tides, and a graphical moon phase. | Search for a city. Default is Charleston, SC. Add a NOAA tide station only if you want tide cards. |
+| Photo Frame | 0.12.12 | Shows one selected photo or a slideshow from photos picked on the tablet. | Pick photos through Android's photo picker or file browser. |
 
 Open the **Cozyla Widgets** app on the tablet to see the installed app version. The version above should match that screen after you install.
 
@@ -83,8 +83,8 @@ On the Cozyla tablet:
 6. Turn on **Wireless debugging**.
 7. Open **Wireless debugging**.
 8. Choose **Pair device with pairing code**.
-9. Write down the IP address, pairing port, and pairing code.
-10. After pairing, also write down the wireless debugging port.
+9. Keep that screen open while you pair. Enter the code only in the Terminal prompt. Do not send or save it.
+10. Return to **Wireless debugging** for the current **IP address & port**.
 
 The pairing port and wireless debugging port are different. That part matters.
 
@@ -99,7 +99,7 @@ cd cozyla-widgets
 
 ## Connect To Cozyla
 
-Use the pairing IP and pairing port shown on Cozyla:
+Connect both devices to the same trusted Wi-Fi. Replace each placeholder, including the angle brackets, with the value on the tablet. Skip pairing if this computer is still listed under **Paired devices**. Otherwise, use the pairing screen:
 
 ```sh
 adb pair <tablet-ip>:<pairing-port>
@@ -123,14 +123,14 @@ If it says `unauthorized`, look at Cozyla and approve the debugging prompt. If i
 Mac or Linux:
 
 ```sh
-scripts/push-widget.sh clock
+COZYLA_ADB_TARGET="<tablet-ip>:<debug-port>" scripts/push-widget.sh calendar
 ```
 
 Windows PowerShell:
 
 ```powershell
 .\gradlew.bat testDebugUnitTest lintDebug assembleDebug
-adb install -r app\build\outputs\apk\debug\app-debug.apk
+adb -s "<tablet-ip>:<debug-port>" install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
 The helper script installs the whole **Cozyla Widgets** app, briefly opens it once so existing widgets refresh, then returns to the home screen. You do not install each widget separately. The word after the script is only a friendly label for the install command, so any of these work:
@@ -144,6 +144,8 @@ countdown
 weather
 photos
 ```
+
+After installation, turn off **Wireless debugging**. For the next update, turn it back on and check the port again. [Android wireless debugging guide](https://developer.android.com/tools/adb).
 
 ## Add A Widget On Cozyla
 
@@ -166,7 +168,17 @@ No setup. Add it from the widget picker and resize it.
 
 Before using the calendar widget, add your Google account to Android on the Cozyla tablet and make sure Calendar sync is on. The widget reads Android's local calendar. It does not ask for your Google password.
 
-When adding or editing the widget, choose Week or Workweek view, choose calendars, and set the visible time range.
+Tap **Tap to choose calendars** if setup does not open automatically. Grant calendar access, select only the calendars you want everyone nearby to see, then choose **Week** (Monday to Sunday) or **Workweek** (Monday to Friday). Set the timeline hours and tap **Add widget**. A calendar visible only inside Cozyla's own app may not be available to Android widgets.
+
+Small placements show a summary. On Android 12 or newer, enlarge the widget in both directions to see the hourly timeline. Widen it to reveal settings, refresh and Today. A small ongoing count keeps long events out of the hourly grid.
+
+**Refresh** checks calendars stored on the tablet. It also asks Android to sync eligible accounts. On Android 13 or newer, open the widget settings, select your calendars, and tap **Allow account refresh**. Pick an account in Android's chooser and repeat for other selected accounts. Save and tap **Refresh**. This optional step shares the chosen account name with the app, not your Google password.
+
+If Google Calendar no longer shows an event but the widget still does, Android may still list it as active. Open the affected week, tap the widget settings, then **Hide events on this widget**. Check the event and tap **OK > Save changes**. A row marked **(series)** hides the recurring series, not just this week. To undo, uncheck it or choose **Show all**, then save. This changes only this widget, not your calendars or sync settings.
+
+Week Calendar checks the tablet's local calendar about every five minutes while awake, and when Android reports a change. Android can delay background checks, especially during sleep. This timer does not force Google to sync. Tap **Refresh** to request an account sync.
+
+**Sync requested** means Android received a request, not that a cloud sync finished. **Checked device** or **Device only** describes a local read. If a deletion is missing, check the same calendar in Google Calendar on the web, then on the tablet under **Google Calendar > Menu > Refresh**. Check Android's **Account sync > Calendar** setting for each account. Follow [Google's sync troubleshooting guide](https://support.google.com/calendar/answer/6261951?co=GENIE.Platform%3DAndroid&hl=en) before considering a storage reset, which can erase unsynced changes.
 
 ### Quote of the Day
 
@@ -219,7 +231,7 @@ Private local setup belongs in `.env`, which is ignored by git:
 cp .env.example .env
 ```
 
-Then edit `.env`:
+Then edit `.env` using plain values without quotes:
 
 ```sh
 COZYLA_DEVICE_IP=<tablet-ip>
@@ -235,9 +247,8 @@ Most people can ignore this section.
 Before publishing changes, run:
 
 ```sh
-scripts/check-repo-privacy.sh
+scripts/verify-android.sh
 scripts/check-repo-privacy.sh --history
-./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 
 Read [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) before contributing.

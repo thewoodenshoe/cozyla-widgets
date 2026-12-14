@@ -10,6 +10,8 @@ The highest-risk product requirement is resizing. Every widget implementation mu
 
 The public user starts from zero. Documentation and setup flows must assume the reader does not know Git, Android Studio, ADB, Gradle, Google Calendar sync, developer options, pairing ports, or widget picker behavior. Explain installation steps plainly without hiding security tradeoffs.
 
+For Android work use the [project workflow](.agents/skills/cozyla-android/SKILL.md) and [research and test matrix](docs/widget-best-practices.md). These are shared by Codex, Cursor and Copilot. Update them when platform documentation or reproducible launcher evidence changes. Separate platform guarantees from observations on one launcher.
+
 ## Engineering Rules
 
 - Challenge weak premises directly. Do not accept a framing just because it was stated confidently.
@@ -36,13 +38,13 @@ This is a public repository. Security and privacy checks are release blockers, n
 - Never commit personal calendar data, account names, email addresses, local usernames or paths, hostnames, LAN addresses, ADB identifiers, pairing codes, tokens, credentials, or signing material.
 - Use synthetic names and `example.invalid` values in tests and documentation. Do not turn real device data into fixtures.
 - Do not add network permissions, analytics, telemetry, crash reporting, remote APIs, WebViews, or external data transmission without an explicit requirement, threat model, privacy review, and documentation update.
-- Keep Android components non-exported unless platform behavior requires external access. Protect exported services with the narrowest platform permission and use explicit immutable `PendingIntent` objects.
+- Keep Android components non-exported unless platform behavior requires external access. Protect exported services with the narrowest platform permission and use explicit immutable `PendingIntent` objects for internal actions. For system calendar viewing use a narrow Android view intent with no private event details.
 - Keep calendar access read-only. Do not persist event titles, descriptions, account names, or authentication material. App-private widget preferences must remain excluded from backup.
 - Prefer Android-owned account sync for Google Calendar. Do not add direct Google credential collection, OAuth client secrets, or cloud API setup unless a documented product requirement beats the added security risk.
 - Pin downloaded build tooling and CI actions to checksums or immutable commit SHAs. Review dependency changes and avoid adding libraries for trivial functionality.
-- Run `scripts/check-repo-privacy.sh` and `scripts/check-repo-privacy.sh --history` before every public push. A failure blocks publication.
+- Run `scripts/check-repo-privacy.sh` and `scripts/check-repo-privacy.sh --history` before every public push. A failure blocks publication. The single already-public author flagged as a warning in the script is not a failure. Do not extend this exception.
 - Run unit tests, lint, and assembly after security-sensitive manifest, permission, storage, intent, dependency, or build changes.
-- Use a GitHub noreply email for commits. Never rewrite or force-push shared public history without explicit approval.
+- Use a GitHub noreply email for commits, including an explicit verified noreply author address for squash merges. Verify the merged commit and CI on main. Never rewrite or force-push shared public history without explicit approval.
 - After the one-time sanitized bootstrap, publish changes on a `codex/` or contributor branch through a pull request. Do not push directly to protected `main`.
 - Report suspected vulnerabilities privately according to `SECURITY.md`; do not expose exploit details in a public issue.
 
@@ -61,7 +63,7 @@ This is a public repository. Security and privacy checks are release blockers, n
 - Every new or changed widget must have its primary end-user workflow exercised before handoff. If the widget is a timer, start/pause/reset and completion behavior must be tested. If it is a picker-backed widget, empty, selected, and scheduled-update states must be tested. Do not count configuration-screen success as widget success.
 - Any widget advertised as an in-widget tool must not open an Activity for its primary action. Use `RemoteViews` controls, broadcast actions, `Chronometer`, `AlarmManager`, or a deliberate companion Activity only when the product explicitly requires a full-screen experience.
 - For resize QC, test each widget at minimum, target/default, wide, and tall/large sizes. Bitmap-rendered widgets need non-empty pixel checks at each size. XML-only widgets need inflation/layout contract checks plus physical-device screenshots whenever a launcher instance is available.
-- Use `previewLayout` for Android 12+ and add a backward-compatible preview image before caring about older Android widget pickers.
+- Supply both `previewLayout` and `previewImage`. Some Cozyla pickers use the legacy image even on Android 14.
 - Avoid expensive work in `AppWidgetProvider` callbacks. If update work can take seconds or involve I/O, schedule it through a background worker and update the widget from there.
 - Do not assume `updatePeriodMillis` is precise or sufficient for fresh data. Add explicit refresh behavior when users expect fresher content than the platform schedule can guarantee.
 - Every widget must recover from app replacement and tablet reboot. Add or update a manifest-tested refresh path for `MY_PACKAGE_REPLACED` and `BOOT_COMPLETED` whenever a widget can display stale, loading, scheduled, or bitmap-rendered content.
@@ -70,7 +72,7 @@ This is a public repository. Security and privacy checks are release blockers, n
 
 - Package namespace: `com.cozyla.widgets`
 - Minimum SDK: 23 unless the actual Cozyla tablet requires otherwise.
-- Compile/target SDK: use the latest installed stable SDK in this workspace.
+- Build with the checked-in wrapper, JDK 17 and SDKs pinned by `app/build.gradle.kts`. Treat target SDK changes as migrations. Review platform behavior changes and test old and new API paths.
 - Prefer Android framework `RemoteViews` for the baseline widget. Consider Jetpack Glance only if its testing and layout benefits outweigh the additional dependency and abstraction cost.
 - Use JVM tests for metadata and pure logic. Use Robolectric or device/emulator tests when Android resource inflation or widget behavior matters.
 - Structure the app as a catalog of widgets. Each widget gets its own provider class, layout XML, appwidget-provider XML, tests, and README entry.
@@ -78,27 +80,9 @@ This is a public repository. Security and privacy checks are release blockers, n
 
 ## Required Verification
 
-Run these before saying a change is complete:
+Run `scripts/verify-android.sh` locally and in CI. It checks current-file privacy, target routing, catalog versions, unit and host tests, lint and debug assembly. Inspect new warnings. Run `scripts/check-repo-privacy.sh --history` separately before publication. Both gates must pass to push.
 
-```sh
-./gradlew testDebugUnitTest
-./gradlew lintDebug
-./gradlew assembleDebug
-```
-
-For deployability, also run:
-
-```sh
-adb devices -l
-```
-
-For Canvas/bitmap-rendered widgets, also run or add a render-specific regression test that covers the reported layout case. If a physical device is available, install the APK and verify the actual widget surface after refresh/reconfigure; otherwise state that visual device verification is blocked.
-
-For local install after ADB authorization, prefer:
-
-```sh
-scripts/push-widget.sh clock
-```
+Test UI changes in a tablet launcher with synthetic data. Report exact coverage separately for JVM, emulator and physical Cozyla. A build is not proof of rendering. Physical installs need an explicit user request. For instructions only, provide the steps in `docs/versioning-and-install.md` and leave the tablet untouched. Never install to an ambiguous target.
 
 ## Device Notes
 
@@ -109,9 +93,4 @@ scripts/push-widget.sh clock
 
 ## Research References
 
-- Android Developers: App widgets overview
-- Android Developers: Provide flexible widget layouts
-- Android Developers: Widget quality
-- Android Developers: Add previews to your widget picker
-- Android Developers: Create a simple widget
-- Cozyla Support: Customize Your Home Screen
+Use the linked primary sources next to each decision in [widget best practices](docs/widget-best-practices.md). Recheck them when changing target SDK, launcher integration, jobs, permissions or placement.

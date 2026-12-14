@@ -2,6 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:layout_width="match_parent"
   android:layout_height="match_parent"
+  android:fitsSystemWindows="true"
   android:orientation="vertical">
 
   <LinearLayout
@@ -85,6 +86,7 @@
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:layout_marginTop="8dp"
+      android:baselineAligned="false"
       android:orientation="horizontal">
 
       <LinearLayout
@@ -155,6 +157,22 @@
       android:text="@string/calendar_config_grant_access"
       android:visibility="gone" />
 
+    <Button
+      android:id="@+id/calendar_sync_access"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:minHeight="48dp"
+      android:text="@string/calendar_config_sync_access"
+      android:visibility="gone" />
+
+    <Button
+      android:id="@+id/calendar_event_visibility"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:minHeight="48dp"
+      android:text="@string/calendar_config_visibility"
+      android:visibility="gone" />
+
     <ListView
       android:id="@+id/calendar_list"
       android:layout_width="match_parent"
@@ -162,6 +180,7 @@
       android:layout_weight="1"
       android:layout_marginTop="8dp"
       android:choiceMode="multipleChoice"
+      android:saveEnabled="false"
       android:divider="@color/calendar_widget_border"
       android:dividerHeight="1dp"
       android:visibility="gone" />

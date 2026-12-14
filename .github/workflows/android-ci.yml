@@ -31,10 +31,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
 
-      - name: Check repository privacy
-        run: |
-          scripts/check-repo-privacy.sh
-          scripts/check-repo-privacy.sh --history
+      - name: Verify pinned Robolectric runtimes
+        run: bash scripts/prepare-test-runtime.sh "$RUNNER_TEMP/robolectric"
 
-      - name: Test, lint, and assemble
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon
+      - name: Check current files, catalog, install routing, tests, lint and APK
+        env:
+          COZYLA_TEST_RUNTIME: ${{ runner.temp }}/robolectric
+        run: scripts/verify-android.sh --no-daemon
+
+      - name: Check public history
+        if: ${{ !cancelled() }}
+        run: scripts/check-repo-privacy.sh --history
