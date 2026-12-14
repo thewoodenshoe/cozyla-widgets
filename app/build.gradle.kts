@@ -26,10 +26,24 @@ android {
     }
 }
 
+val testRuntime = providers.environmentVariable("COZYLA_TEST_RUNTIME").orNull
+if (testRuntime != null) {
+    tasks.withType<Test>().configureEach {
+        systemProperty("robolectric.dependency.dir", testRuntime)
+    }
+}
+
 dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.test:core:1.7.0")
-    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation("org.robolectric:robolectric:4.16.1") {
+        if (testRuntime != null) {
+            exclude(group = "org.robolectric", module = "nativeruntime-dist-compat")
+        }
+    }
+    if (testRuntime != null) {
+        testRuntimeOnly(files("$testRuntime/nativeruntime-dist-compat-1.0.18.jar"))
+    }
 }
 
 // This is one APK. A release must not leave any widget advertising the old version.
