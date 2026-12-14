@@ -6,6 +6,12 @@
   <uses-permission android:name="android.permission.VIBRATE" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+  <!-- Android 14 checks that a calendar sync adapter is visible to the caller. -->
+  <queries>
+    <package android:name="com.google.android.calendar" />
+    <package android:name="com.google.android.syncadapters.calendar" />
+  </queries>
+
   <application
     android:allowBackup="false"
     android:icon="@mipmap/ic_launcher"

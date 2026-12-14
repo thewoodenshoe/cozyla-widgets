@@ -16,9 +16,9 @@ Project policy:
 
 Current release:
 
-- `versionCode = 34`
-- `versionName = "0.12.8"`
-- Purpose: keep long events out of appointment lanes, show the last local calendar read and refresh when the provider changes.
+- `versionCode = 35`
+- `versionName = "0.12.9"`
+- Purpose: provide optional Android account access for calendar refresh and distinguish a local read from a sync request.
 
 ## Install Path
 

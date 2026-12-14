@@ -136,12 +136,14 @@ public final class CalendarWidgetUpdateJobService extends JobService {
             return CalendarWidgetRenderer.setup(context, id);
         }
         CalendarRepository repository = new CalendarRepository(context.getContentResolver());
+        CalendarSync.Result refresh = null;
         if (manual) {
             try {
-                repository.requestSync(ids, signal);
+                refresh = CalendarSync.request(context, ids, signal);
             } catch (RuntimeException unavailable) {
                 // A failed sync request must not prevent reading the local calendar.
                 signal.throwIfCanceled();
+                refresh = CalendarSync.Result.DEVICE_ONLY;
             }
         }
         long now = System.currentTimeMillis();
@@ -150,6 +152,6 @@ public final class CalendarWidgetUpdateJobService extends JobService {
         List<CalendarEvent> events = repository.loadEvents(
                 week.startMillis(), week.endExclusiveMillis(mode.dayCount()), ids, signal);
         signal.throwIfCanceled();
-        return CalendarWidgetRenderer.render(context, id, events, now);
+        return CalendarWidgetRenderer.render(context, id, events, now, refresh);
     }
 }

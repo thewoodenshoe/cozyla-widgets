@@ -26,6 +26,15 @@
   <string name="calendar_widget_refreshing">Refreshing calendar&#8230;</string>
   <string name="calendar_widget_checked">Checked device at %1$s</string>
   <string name="calendar_widget_refresh">Refresh calendar</string>
+  <string name="calendar_sync_requested">Sync requested at %1$s</string>
+  <string name="calendar_sync_local">Device only at %1$s</string>
+  <string name="calendar_sync_access">Sync access needed in settings</string>
+  <string name="calendar_sync_partial">Sync request incomplete</string>
+  <string name="calendar_config_sync_access">Allow account refresh</string>
+  <string name="calendar_config_sync_choose">Choose an account for calendar refresh. Android shares its name with Cozyla Widgets.</string>
+  <string name="calendar_config_sync_more">Some selected accounts still need access.</string>
+  <string name="calendar_config_sync_already">Account access is ready. Save and tap Refresh.</string>
+  <string name="calendar_config_sync_unavailable">No available sync service for this selection. Check Android Calendar sync.</string>
   <string name="calendar_widget_settings">Calendar widget settings</string>
 
   <string name="calendar_config_title">Week Calendar</string>

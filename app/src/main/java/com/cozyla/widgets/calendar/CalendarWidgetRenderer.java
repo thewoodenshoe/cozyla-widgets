@@ -210,8 +210,13 @@ public final class CalendarWidgetRenderer {
             List<CalendarEvent> events,
             long nowMillis
     ) {
+        return render(context, appWidgetId, events, nowMillis, null);
+    }
+
+    static RemoteViews render(Context context, int appWidgetId, List<CalendarEvent> events,
+                              long nowMillis, CalendarSync.Result refresh) {
         return sized(context, appWidgetId, profile ->
-                renderSize(context, appWidgetId, events, nowMillis, profile));
+                renderSize(context, appWidgetId, events, nowMillis, profile, refresh));
     }
 
     private interface LayoutFactory {
@@ -239,7 +244,8 @@ public final class CalendarWidgetRenderer {
     }
 
     private static RemoteViews renderSize(Context context, int appWidgetId,
-            List<CalendarEvent> events, long nowMillis, CalendarWidgetSizePolicy.Profile profile) {
+            List<CalendarEvent> events, long nowMillis, CalendarWidgetSizePolicy.Profile profile,
+            CalendarSync.Result refresh) {
         CalendarWidgetMode mode = CalendarWidgetPreferences.mode(context, appWidgetId);
         CalendarDisplayRange displayRange = CalendarWidgetPreferences.displayRange(
                 context,
@@ -257,7 +263,8 @@ public final class CalendarWidgetRenderer {
             SimpleDateFormat format = new SimpleDateFormat(use24HourTime ? "HH:mm:ss" : "h:mm:ss a",
                     Locale.getDefault());
             views.setTextViewText(R.id.calendar_checked, context.getString(
-                    R.string.calendar_widget_checked, format.format(new Date(nowMillis))));
+                    refresh == null ? R.string.calendar_widget_checked : refresh.label,
+                    format.format(new Date(nowMillis))));
         }
         boolean showTimeline = profile.timelineVisible && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
         views.setViewVisibility(R.id.calendar_day_grid, showTimeline ? View.GONE : View.VISIBLE);

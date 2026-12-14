@@ -6,13 +6,13 @@ This project is a catalog of Android widgets. Each widget should be independentl
 
 | ID | Name | Version | Provider | Layout | Status |
 | --- | --- | --- | --- | --- | --- |
-| `clock` | Clock | 0.12.8 | `com.cozyla.widgets.clock.ClockWidgetProvider` | `widget_clock.xml` | MVP |
-| `calendar` | Week Calendar | 0.12.8 | `com.cozyla.widgets.calendar.CalendarWidgetProvider` | `widget_calendar.xml` | Android 14 emulator tested, Cozyla pending |
-| `quote` | Quote of the Day | 0.12.8 | `com.cozyla.widgets.quote.QuoteWidgetProvider` | `widget_quote.xml` | MVP |
-| `chores` | Chore Wheel | 0.12.8 | `com.cozyla.widgets.chores.ChoreWheelProvider` | `widget_chore_wheel.xml` | MVP |
-| `countdown` | Countdown | 0.12.8 | `com.cozyla.widgets.countdown.CountdownWidgetProvider` | `widget_countdown.xml` | MVP |
-| `weather` | Weather | 0.12.8 | `com.cozyla.widgets.weather.WeatherWidgetProvider` | `widget_weather.xml` | MVP |
-| `photos` | Photo Frame | 0.12.8 | `com.cozyla.widgets.photos.PhotoFrameWidgetProvider` | `widget_photo_frame.xml` | MVP |
+| `clock` | Clock | 0.12.9 | `com.cozyla.widgets.clock.ClockWidgetProvider` | `widget_clock.xml` | MVP |
+| `calendar` | Week Calendar | 0.12.9 | `com.cozyla.widgets.calendar.CalendarWidgetProvider` | `widget_calendar.xml` | Android 14 emulator tested, Cozyla pending |
+| `quote` | Quote of the Day | 0.12.9 | `com.cozyla.widgets.quote.QuoteWidgetProvider` | `widget_quote.xml` | MVP |
+| `chores` | Chore Wheel | 0.12.9 | `com.cozyla.widgets.chores.ChoreWheelProvider` | `widget_chore_wheel.xml` | MVP |
+| `countdown` | Countdown | 0.12.9 | `com.cozyla.widgets.countdown.CountdownWidgetProvider` | `widget_countdown.xml` | MVP |
+| `weather` | Weather | 0.12.9 | `com.cozyla.widgets.weather.WeatherWidgetProvider` | `widget_weather.xml` | MVP |
+| `photos` | Photo Frame | 0.12.9 | `com.cozyla.widgets.photos.PhotoFrameWidgetProvider` | `widget_photo_frame.xml` | MVP |
 
 ## Week Calendar
 
@@ -22,7 +22,7 @@ This project is a catalog of Android widgets. Each widget should be independentl
 - configurable whole-hour timeline on Android 12+ at 500 x 360 dp or larger, defaulting to 6:00 AM-midnight
 - shorter timeline ranges enlarge each hour and event while preserving overlap lanes and compact all-day strips
 - previous, today, next, refresh, open-calendar, and reconfigure actions
-- manual refresh requests [Android account sync](https://developer.android.com/reference/android/content/ContentResolver#requestSync(android.accounts.Account,java.lang.String,android.os.Bundle)) for selected visible calendars with sync enabled. The check time is for local data only.
+- manual refresh requests [Android account sync](https://developer.android.com/reference/android/content/ContentResolver#requestSync(android.accounts.Account,java.lang.String,android.os.Bundle)) for selected visible calendars with sync enabled. On API 33+, use the system account chooser in widget settings for accounts not yet visible to the app. On API 34+ also check for a visible calendar sync adapter. Request status is not proof of a completed cloud sync.
 - on Android 7+ a [content trigger](https://developer.android.com/reference/android/app/job/JobInfo.Builder#addTriggerContentUri(android.app.job.JobInfo.TriggerContentUri)) rereads local changes. Manual and periodic reads remain available on Android 6.
 - timed spans covering a whole local day or lasting at least 48 hours are counted above the grid. Real all-day events retain their UTC dates.
 - `CalendarContract.Instances` queries performed off the main thread through `JobScheduler`

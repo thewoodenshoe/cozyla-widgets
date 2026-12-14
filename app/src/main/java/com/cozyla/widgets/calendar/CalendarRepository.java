@@ -4,7 +4,6 @@ import android.accounts.Account;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.net.Uri;
-import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -73,11 +72,10 @@ public final class CalendarRepository {
         return calendars;
     }
 
-    // Ask the system's existing sync adapters. Never change sync preferences,
-    // force disabled accounts to sync, or retain account identifiers.
-    void requestSync(Set<Long> selectedIds, CancellationSignal cancellation) {
+    Set<Account> syncAccounts(Set<Long> selectedIds, CancellationSignal cancellation) {
+        cancellation.throwIfCanceled();
         if (selectedIds.isEmpty()) {
-            return;
+            return Collections.emptySet();
         }
         String[] args = new String[selectedIds.size()];
         int index = 0;
@@ -101,16 +99,7 @@ public final class CalendarRepository {
                 }
             }
         }
-        for (Account account : accounts) {
-            cancellation.throwIfCanceled();
-            Bundle extras = new Bundle();
-            extras.putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true);
-            try {
-                ContentResolver.requestSync(account, CalendarContract.AUTHORITY, extras);
-            } catch (SecurityException | IllegalArgumentException restricted) {
-                // An account can be visible to Calendar but restricted for sync requests.
-            }
-        }
+        return accounts;
     }
 
     public List<CalendarEvent> loadEvents(

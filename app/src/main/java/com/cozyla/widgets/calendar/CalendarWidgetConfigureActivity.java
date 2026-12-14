@@ -2,6 +2,7 @@ package com.cozyla.widgets.calendar;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.appwidget.AppWidgetManager;
 import android.content.Intent;
 import android.content.ComponentName;
@@ -9,7 +10,9 @@ import android.appwidget.AppWidgetProviderInfo;
 import android.net.Uri;
 import android.provider.Settings;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -34,6 +37,9 @@ public class CalendarWidgetConfigureActivity extends Activity {
     private static final String DRAFT_IDS = "draft_ids";
     private Set<Long> draftIds;
     private boolean awaitingSettings;
+    private static final int ACCOUNT_REQUEST = 4103;
+    private final CancellationSignal accountCheck = new CancellationSignal();
+    private Button syncButton;
     private static final int CALENDAR_PERMISSION_REQUEST = 4102;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -74,6 +80,8 @@ public class CalendarWidgetConfigureActivity extends Activity {
         }
         statusView = findViewById(R.id.calendar_config_status);
         grantButton = findViewById(R.id.calendar_grant_permission);
+        syncButton = findViewById(R.id.calendar_sync_access);
+        syncButton.setOnClickListener(view -> checkSyncAccess(true));
         saveButton = findViewById(R.id.calendar_config_save);
         calendarList = findViewById(R.id.calendar_list);
         weekMode = findViewById(R.id.calendar_mode_week);
@@ -115,8 +123,63 @@ public class CalendarWidgetConfigureActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        accountCheck.cancel();
         executor.shutdownNow();
         super.onDestroy();
+    }
+
+    private void checkSyncAccess(boolean openChooser) {
+        Set<Long> selected = selectedIds();
+        if (selected.isEmpty()) {
+            showSyncStatus(R.string.calendar_config_select_one);
+            return;
+        }
+        syncButton.setEnabled(false);
+        executor.execute(() -> {
+            CalendarSync result;
+            try {
+                result = CalendarSync.inspect(getApplicationContext(), selected, accountCheck);
+            } catch (RuntimeException unavailable) {
+                result = null;
+            }
+            CalendarSync access = result;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                syncButton.setEnabled(true);
+                if (!selected.equals(selectedIds()) || !hasCalendarPermission()) {
+                    return;
+                }
+                if (access == null || (!access.hasMissingAccounts() && !access.allAvailable())) {
+                    showSyncStatus(R.string.calendar_config_sync_unavailable);
+                } else if (access.allAvailable()) {
+                    showSyncStatus(R.string.calendar_config_sync_already);
+                } else if (openChooser) {
+                    try {
+                        startActivityForResult(access.chooser(this), ACCOUNT_REQUEST);
+                    } catch (ActivityNotFoundException | SecurityException unavailable) {
+                        showSyncStatus(R.string.calendar_config_sync_unavailable);
+                    }
+                } else {
+                    showSyncStatus(R.string.calendar_config_sync_more);
+                }
+            });
+        });
+    }
+
+    private void showSyncStatus(int message) {
+        statusView.setText(message);
+        statusView.setVisibility(View.VISIBLE);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == ACCOUNT_REQUEST && resultCode == RESULT_OK && !calendarChoices.isEmpty()) {
+            // Never trust or persist chooser extras. Recheck visibility with Android.
+            checkSyncAccess(false);
+        }
     }
 
     private void requestCalendarPermission() {
@@ -174,6 +237,7 @@ public class CalendarWidgetConfigureActivity extends Activity {
         statusView.setVisibility(View.VISIBLE);
         grantButton.setVisibility(View.VISIBLE);
         calendarList.setVisibility(View.GONE);
+        syncButton.setVisibility(View.GONE);
         saveButton.setEnabled(false);
     }
 
@@ -182,6 +246,7 @@ public class CalendarWidgetConfigureActivity extends Activity {
         statusView.setVisibility(View.VISIBLE);
         grantButton.setVisibility(View.GONE);
         calendarList.setVisibility(View.GONE);
+        syncButton.setVisibility(View.GONE);
         saveButton.setEnabled(false);
 
         executor.execute(() -> {
@@ -243,6 +308,8 @@ public class CalendarWidgetConfigureActivity extends Activity {
 
         statusView.setVisibility(View.GONE);
         calendarList.setVisibility(View.VISIBLE);
+        syncButton.setVisibility(Build.VERSION.SDK_INT >= 33 ? View.VISIBLE : View.GONE);
+        calendarList.setOnItemClickListener((parent, view, position, id) -> statusView.setVisibility(View.GONE));
         saveButton.setEnabled(true);
     }
 
