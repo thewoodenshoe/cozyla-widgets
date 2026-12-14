@@ -66,7 +66,7 @@ public class CalendarWidgetSizePolicyTest {
         assertFalse(profile.compactDayLabels);
         assertEquals(4, profile.maxEventsPerDay);
         assertTrue(profile.timelineVisible);
-        assertEquals(362, profile.timelineHeightDp);
-        assertEquals(135.1f, profile.timelineDayWidthDp(7), 0.1f);
+        assertEquals(350, profile.timelineHeightDp);
+        assertEquals(133.4f, profile.timelineDayWidthDp(7), 0.1f);
     }
 }

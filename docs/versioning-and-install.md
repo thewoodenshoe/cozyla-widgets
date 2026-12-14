@@ -16,9 +16,9 @@ Project policy:
 
 Current release:
 
-- `versionCode = 36`
-- `versionName = "0.12.10"`
-- Purpose: count shared Google invitations once and provide reversible, per-widget event visibility.
+- `versionCode = 38`
+- `versionName = "0.12.12"`
+- Purpose: align appointment and hour positions on oversized hosts, soften calendar styling at all sizes and request local calendar refreshes every five minutes while awake.
 
 ## Install Path
 

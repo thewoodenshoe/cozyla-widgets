@@ -10,13 +10,13 @@ One install adds all of these widgets:
 
 | Widget | Version | What it does | Setup needed |
 | --- | --- | --- | --- |
-| Clock | 0.12.10 | Shows the current time and date. | None. |
-| Week Calendar | 0.12.10 | Shows a Monday-first Week or Workweek calendar from calendars already synced on the tablet. | Add your Google account to Android and allow calendar access. |
-| Quote of the Day | 0.12.10 | Fetches a daily quote with author attribution and keeps a built-in fallback quote. | Internet helps, but it still shows a built-in quote if offline. |
-| Chore Wheel | 0.12.10 | Lets you enter chores and tap the wheel center to launch a casino-style animated picker. | Enter 2 to 8 chores. Slot 8 can optionally be green `No chores`. |
-| Countdown | 0.12.10 | Kitchen timer with minutes, seconds, Start, Pause, Reset, live second display, and a done beep. | None. |
-| Weather | 0.12.10 | Shows weather, UV strength, tides, and a graphical moon phase. | Search for a city. Default is Charleston, SC. Add a NOAA tide station only if you want tide cards. |
-| Photo Frame | 0.12.10 | Shows one selected photo or a slideshow from photos picked on the tablet. | Pick photos through Android's photo picker or file browser. |
+| Clock | 0.12.12 | Shows the current time and date. | None. |
+| Week Calendar | 0.12.12 | Shows a Monday-first Week or Workweek calendar from calendars already synced on the tablet. | Add your Google account to Android and allow calendar access. |
+| Quote of the Day | 0.12.12 | Fetches a daily quote with author attribution and keeps a built-in fallback quote. | Internet helps, but it still shows a built-in quote if offline. |
+| Chore Wheel | 0.12.12 | Lets you enter chores and tap the wheel center to launch a casino-style animated picker. | Enter 2 to 8 chores. Slot 8 can optionally be green `No chores`. |
+| Countdown | 0.12.12 | Kitchen timer with minutes, seconds, Start, Pause, Reset, live second display, and a done beep. | None. |
+| Weather | 0.12.12 | Shows weather, UV strength, tides, and a graphical moon phase. | Search for a city. Default is Charleston, SC. Add a NOAA tide station only if you want tide cards. |
+| Photo Frame | 0.12.12 | Shows one selected photo or a slideshow from photos picked on the tablet. | Pick photos through Android's photo picker or file browser. |
 
 Open the **Cozyla Widgets** app on the tablet to see the installed app version. The version above should match that screen after you install.
 
@@ -176,7 +176,9 @@ Small placements show a summary. On Android 12 or newer, enlarge the widget in b
 
 If Google Calendar no longer shows an event but the widget still does, Android may still list it as active. Open the affected week, tap the widget settings, then **Hide events on this widget**. Check the event and tap **OK > Save changes**. A row marked **(series)** hides the recurring series, not just this week. To undo, uncheck it or choose **Show all**, then save. This changes only this widget, not your calendars or sync settings.
 
-**Sync requested** means Android received a request, not that a cloud sync finished. **Checked device** or **Device only** describes a local read. If a deletion is missing, check the same calendar in Google Calendar on the web, then on the tablet under **Google Calendar > Menu > Refresh**. Check Android's **Account sync > Calendar** setting for each account. The widget updates when Android reports a calendar change. Follow [Google's sync troubleshooting guide](https://support.google.com/calendar/answer/6261951?co=GENIE.Platform%3DAndroid&hl=en) before considering a storage reset, which can erase unsynced changes.
+Week Calendar checks the tablet's local calendar about every five minutes while awake, and when Android reports a change. Android can delay background checks, especially during sleep. This timer does not force Google to sync. Tap **Refresh** to request an account sync.
+
+**Sync requested** means Android received a request, not that a cloud sync finished. **Checked device** or **Device only** describes a local read. If a deletion is missing, check the same calendar in Google Calendar on the web, then on the tablet under **Google Calendar > Menu > Refresh**. Check Android's **Account sync > Calendar** setting for each account. Follow [Google's sync troubleshooting guide](https://support.google.com/calendar/answer/6261951?co=GENIE.Platform%3DAndroid&hl=en) before considering a storage reset, which can erase unsynced changes.
 
 ### Quote of the Day
 

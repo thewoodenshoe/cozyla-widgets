@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
+import android.app.AlarmManager;
 import android.app.Application;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
@@ -13,6 +14,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.provider.CalendarContract;
 import android.provider.Settings;
@@ -30,6 +32,7 @@ import com.cozyla.widgets.calendar.CalendarWidgetMode;
 import com.cozyla.widgets.calendar.CalendarWidgetPreferences;
 import com.cozyla.widgets.calendar.CalendarWidgetProvider;
 import com.cozyla.widgets.calendar.CalendarWidgetRenderer;
+import com.cozyla.widgets.calendar.CalendarWidgetSizePolicy;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -148,6 +151,59 @@ public class CalendarHostTest {
     }
 
     @Test
+    public void calendarUsesOneFiveMinuteNonWakeupAlarmWithoutRequestingAccountSync() {
+        Shadows.shadowOf((Application) context).grantPermissions(Manifest.permission.READ_CALENDAR);
+        CalendarWidgetProvider provider = new CalendarWidgetProvider();
+        provider.onUpdate(context, manager, new int[]{ID});
+        CalendarWidgetProvider.refreshAllWidgets(context);
+        org.robolectric.shadows.ShadowAlarmManager alarms =
+                Shadows.shadowOf(context.getSystemService(AlarmManager.class));
+        assertEquals(1, alarms.getScheduledAlarms().size());
+        org.robolectric.shadows.ShadowAlarmManager.ScheduledAlarm tick = alarms.peekNextScheduledAlarm();
+        assertEquals(AlarmManager.ELAPSED_REALTIME, tick.type);
+        assertEquals(300_000L, tick.interval);
+        Intent action = Shadows.shadowOf(tick.operation).getSavedIntent();
+        assertEquals(new ComponentName(context, CalendarWidgetProvider.class), action.getComponent());
+        JobScheduler scheduler = context.getSystemService(JobScheduler.class);
+        scheduler.cancelAll();
+        provider.onReceive(context, action);
+        assertTrue(scheduler.getAllPendingJobs().stream()
+                .anyMatch(job -> job.getExtras().getInt("app_widget_id") == ID
+                        && !job.getExtras().getBoolean("manual_refresh")));
+        assertEquals(1, alarms.getScheduledAlarms().size());
+        provider.onDisabled(context);
+        assertTrue(alarms.getScheduledAlarms().isEmpty());
+    }
+
+    @Test
+    public void roundedEventTintSurvivesEmptyAndRecoloredReapply() {
+        for (int[] size : new int[][]{{300, 120}, {620, 160}, {300, 300}, {620, 300},
+                {500, 360}, {662, 411}, {1000, 700}}) {
+            boolean timeline = size[0] >= 500 && size[1] >= 360;
+            View root = layout(size[0], size[1], Collections.singletonList(event("Class", 600, 90)));
+            TextView chip = root.findViewById(timeline
+                    ? R.id.calendar_timeline_event_1_1 : R.id.calendar_event_1_1);
+            assertTrue(chip.getBackground() instanceof GradientDrawable);
+            int firstColor = chip.getBackgroundTintList().getDefaultColor();
+            CalendarWidgetRenderer.render(context, ID, Collections.emptyList(), monday).reapply(context, root);
+            CalendarEvent changed = new CalendarEvent("Swim", monday + 36000000,
+                    monday + 39600000, false, 0xffdb5242);
+            CalendarWidgetRenderer.render(context, ID, Collections.singletonList(changed), monday)
+                    .reapply(context, root);
+            assertTrue(chip.getBackground() instanceof GradientDrawable);
+            assertTrue(firstColor != chip.getBackgroundTintList().getDefaultColor());
+            assertTrue(chip.getText().toString().contains("Swim"));
+            if (timeline) {
+                CalendarWidgetSizePolicy.Profile profile =
+                        CalendarWidgetSizePolicy.fromDimensions(size[0], size[1]);
+                assertEquals(profile.timelineHeightDp, root.findViewById(R.id.calendar_timeline_day_grid).getHeight());
+                assertEquals(profile.timelineDayWidthDp(7),
+                        root.findViewById(R.id.calendar_timeline_day_1).getWidth(), 1f);
+            }
+        }
+    }
+
+    @Test
     public void localReadTimeChangesOnRefreshAndRespectsSystemFormat() {
         Settings.System.putString(context.getContentResolver(), Settings.System.TIME_12_24, "24");
         View root = layout(662, 427, Collections.emptyList());
@@ -202,6 +258,35 @@ public class CalendarHostTest {
             assertFalse(rect.toString(), Rect.intersects(rect, previous));
             previous = rect;
         }
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void shortOverlappingChipsCannotClipAPartialSecondLine() {
+        View root = layout(610, 580, Arrays.asList(
+                event("First", 540, 120), event("A long overlapping appointment", 600, 60)));
+        TextView item = root.findViewById(R.id.calendar_timeline_event_1_2);
+        assertEquals(1, item.getMaxLines());
+        assertEquals(1, item.getLineCount());
+        assertTrue(item.getLayout().getEllipsisCount(0) > 0);
+        assertTrue(item.getLayout().getLineBottom(0) <= item.getHeight());
+    }
+
+    @Test
+    public void extraLauncherSpaceDoesNotStretchTheHourScaleAwayFromAppointments() {
+        CalendarWidgetPreferences.save(context, ID, CalendarWidgetMode.WEEK,
+                Collections.singleton(1L), CalendarDisplayRange.of(8, 22));
+        View root = layout(640, 387, Collections.singletonList(event("Afternoon", 1080, 60)));
+        root.measure(View.MeasureSpec.makeMeasureSpec(662, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(411, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 662, 411);
+        View grid = root.findViewById(R.id.calendar_timeline_day_grid);
+        View label = root.findViewById(R.id.calendar_hour_label_11);
+        View event = root.findViewById(R.id.calendar_timeline_event_1_1);
+        assertEquals(View.VISIBLE, label.getVisibility());
+        assertEquals(10f / 14f * grid.getHeight(), label.getTop(), 1f);
+        assertEquals(label.getTop(), event.getTop(), 1f);
+        assertEquals(label.getTop(), root.findViewById(R.id.calendar_hour_row_11).getTop());
     }
 
     @Test

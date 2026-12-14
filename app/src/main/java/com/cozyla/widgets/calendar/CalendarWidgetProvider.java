@@ -51,6 +51,21 @@ public final class CalendarWidgetProvider extends AppWidgetProvider {
     @Override
     public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
+        if (CalendarWidgetUpdateScheduler.ACTION_TICK.equals(action)) {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            int[] ids = manager.getAppWidgetIds(new ComponentName(context, CalendarWidgetProvider.class));
+            boolean active = false;
+            for (int id : ids) {
+                if (CalendarWidgetPreferences.isConfigured(context, id)) {
+                    active = true;
+                    updateWidget(context, manager, id);
+                }
+            }
+            if (!active) {
+                CalendarWidgetUpdateScheduler.stopWatching(context);
+            }
+            return;
+        }
         if (Intent.ACTION_TIMEZONE_CHANGED.equals(action) || Intent.ACTION_TIME_CHANGED.equals(action)
                 || Intent.ACTION_DATE_CHANGED.equals(action)) {
             refreshAllWidgets(context);

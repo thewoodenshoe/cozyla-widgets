@@ -44,13 +44,14 @@
     <item name="android:textColor">@color/calendar_widget_secondary</item>
     <item name="android:textSize">11sp</item>
     <item name="android:textStyle">bold</item>
+    <item name="android:includeFontPadding">false</item>
   </style>
 
   <style name="CalendarWidgetEvent">
     <item name="android:layout_width">match_parent</item>
     <item name="android:layout_height">0dp</item>
     <item name="android:layout_weight">1</item>
-    <item name="android:layout_marginTop">2dp</item>
+    <item name="android:layout_marginTop">3dp</item>
     <item name="android:background">@drawable/calendar_event_background</item>
     <item name="android:ellipsize">end</item>
     <item name="android:fontFamily">sans</item>
@@ -74,6 +75,7 @@
     <item name="android:textColor">@color/calendar_widget_secondary</item>
     <item name="android:textSize">10sp</item>
     <item name="android:textStyle">bold</item>
+    <item name="android:includeFontPadding">false</item>
   </style>
 
   <style name="CalendarWidgetAllDayColumn">
@@ -107,7 +109,8 @@
     <item name="android:maxLines">1</item>
     <item name="android:paddingEnd">4dp</item>
     <item name="android:textColor">@color/calendar_widget_secondary</item>
-    <item name="android:textSize">11sp</item>
+    <item name="android:textSize">10sp</item>
+    <item name="android:includeFontPadding">false</item>
   </style>
 
   <style name="CalendarWidgetHourRow">
@@ -128,7 +131,8 @@
     <item name="android:layout_width">match_parent</item>
     <item name="android:layout_height">1dp</item>
     <item name="android:ellipsize">end</item>
-    <item name="android:gravity">top</item>
+    <item name="android:gravity">center_vertical</item>
+    <item name="android:includeFontPadding">false</item>
     <item name="android:maxLines">3</item>
     <item name="android:paddingLeft">3dp</item>
     <item name="android:paddingTop">1dp</item>
@@ -141,7 +145,7 @@
 
   <style name="CalendarWidgetNowLine">
     <item name="android:layout_width">match_parent</item>
-    <item name="android:layout_height">1dp</item>
+    <item name="android:layout_height">2dp</item>
     <item name="android:background">@color/calendar_widget_now</item>
     <item name="android:visibility">gone</item>
   </style>

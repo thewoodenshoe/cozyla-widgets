@@ -60,6 +60,7 @@ public final class CalendarWidgetSizePolicy {
             maxEventsPerDay = 4;
         }
 
+        int paddingDp = widthDp >= 500 && heightDp >= 360 ? 12 : heightDp >= 240 ? 9 : 6;
         return new Profile(
                 toolbarVisible,
                 secondaryActionsVisible,
@@ -68,7 +69,8 @@ public final class CalendarWidgetSizePolicy {
                 widthDp < 420,
                 timelineVisible,
                 widthDp,
-                Math.max(180, heightDp - 138)
+                paddingDp,
+                Math.max(180, heightDp - 2 * paddingDp - 48 - 36 - 42)
         );
     }
 
@@ -80,6 +82,7 @@ public final class CalendarWidgetSizePolicy {
         public final boolean compactDayLabels;
         public final boolean timelineVisible;
         public final int widthDp;
+        public final int paddingDp;
         public final int timelineHeightDp;
 
         private Profile(
@@ -90,6 +93,7 @@ public final class CalendarWidgetSizePolicy {
                 boolean compactDayLabels,
                 boolean timelineVisible,
                 int widthDp,
+                int paddingDp,
                 int timelineHeightDp
         ) {
             this.toolbarVisible = toolbarVisible;
@@ -99,11 +103,12 @@ public final class CalendarWidgetSizePolicy {
             this.compactDayLabels = compactDayLabels;
             this.timelineVisible = timelineVisible;
             this.widthDp = widthDp;
+            this.paddingDp = paddingDp;
             this.timelineHeightDp = timelineHeightDp;
         }
 
         public float timelineDayWidthDp(int dayCount) {
-            return Math.max(1f, (widthDp - 54f) / dayCount);
+            return Math.max(1f, (widthDp - 2 * paddingDp - 42f) / dayCount);
         }
     }
 }

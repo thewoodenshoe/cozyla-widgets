@@ -10,8 +10,8 @@ android {
         applicationId = "com.cozyla.widgets"
         minSdk = 23
         targetSdk = 35
-        versionCode = 36
-        versionName = "0.12.10"
+        versionCode = 38
+        versionName = "0.12.12"
     }
 
     compileOptions {
