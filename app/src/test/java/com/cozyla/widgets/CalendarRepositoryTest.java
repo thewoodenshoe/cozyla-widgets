@@ -28,7 +28,9 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.shadows.ShadowContentResolver;
 
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 
 @RunWith(RobolectricTestRunner.class)
@@ -61,6 +63,16 @@ public class CalendarRepositoryTest {
     }
 
     @Test
+    public void sharedInvitationCountsOnceButSeparateMeetingsAndOccurrencesSurvive() {
+        provider.shared = true;
+        List<CalendarEvent> events = repository.loadEvents(100, 900,
+                new HashSet<>(Arrays.asList(8L, 9L)), signal);
+        assertEquals(8, events.size());
+        assertEquals(1, events.stream().filter(e -> e.beginMillis == 510).count());
+        assertEquals(2, events.stream().filter(e -> e.beginMillis == 700).count());
+    }
+
+    @Test
     public void unavailableProviderIsNotAnEmptyWeek() {
         provider.unavailable = true;
         assertThrows(IllegalStateException.class, this::load);
@@ -78,6 +90,7 @@ public class CalendarRepositoryTest {
     private static final class TestProvider extends ContentProvider {
         MatrixCursor rows;
         boolean unavailable;
+        boolean shared;
         int queries;
 
         @Override
@@ -87,9 +100,25 @@ public class CalendarRepositoryTest {
                 return null;
             }
             assertEquals(Instances.CONTENT_URI + "/100/900", uri.toString());
+            if (shared) {
+                rows = new MatrixCursor(projection);
+                add(8, "Visit", 310, "token", "a@example.invalid");
+                add(9, "Visit", 310, "token", "a@example.invalid");
+                add(8, "Visit", 510, "token", "a@example.invalid");
+                add(8, "Visit", 310, "different", "a@example.invalid");
+                add(9, "Visit", 310, "token", "b@example.invalid");
+                add(9, "Visit", 310, "token", null);
+                add(9, "Other", 310, "token", "a@example.invalid");
+                add(8, "Visit", 700, null, "a@example.invalid");
+                add(9, "Visit", 700, null, "a@example.invalid");
+                return rows;
+            }
+            if (projection.length > 9) {
+                throw new IllegalArgumentException("Vendor provider rejects extra columns");
+            }
+            rows = new MatrixCursor(projection);
             assertEquals(Instances.VISIBLE + "=1 AND " + Instances.CALENDAR_ID + " IN (?)", filter);
             assertArrayEquals(new String[]{"8"}, args);
-            rows = new MatrixCursor(projection);
             rows.addRow(new Object[]{"Other", 120, 125, 0, null, 123, 9, null, 0});
             rows.addRow(new Object[]{"Cancelled", 160, 180, 0, null, 123, 8, Instances.STATUS_CANCELED, 0});
             rows.addRow(new Object[]{"Deleted", 120, 830, 0, null, 123, 8, null, 1});
@@ -97,6 +126,13 @@ public class CalendarRepositoryTest {
             rows.addRow(new Object[]{"Meeting".repeat(50), 510, 580, 0, 456, 123, 8, null, 0});
             rows.addRow(new Object[]{" ", 310, 390, 0, null, 123, 8, null, 0});
             return rows;
+        }
+
+        private void add(int calendar, String title, long start, String syncId, String organizer) {
+            rows.newRow().add(Instances.TITLE, title).add(Instances.BEGIN, start)
+                    .add(Instances.END, start + 50).add(Instances.CALENDAR_ID, calendar)
+                    .add(CalendarContract.Events.ACCOUNT_TYPE, "com.google").add(CalendarContract.Events._SYNC_ID, syncId)
+                    .add(Instances.ORGANIZER, organizer);
         }
 
         @Override public boolean onCreate() { return true; }

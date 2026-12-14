@@ -2,6 +2,7 @@ package com.cozyla.widgets.calendar;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.appwidget.AppWidgetManager;
 import android.content.Intent;
@@ -26,16 +27,22 @@ import com.cozyla.widgets.R;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class CalendarWidgetConfigureActivity extends Activity {
     private static final String DRAFT_IDS = "draft_ids";
+    private static final String DRAFT_HIDDEN = "draft_hidden";
     private Set<Long> draftIds;
+    private Set<String> hidden;
+    private Button visibilityButton;
+    private AlertDialog visibilityDialog;
     private boolean awaitingSettings;
     private static final int ACCOUNT_REQUEST = 4103;
     private final CancellationSignal accountCheck = new CancellationSignal();
@@ -78,6 +85,11 @@ public class CalendarWidgetConfigureActivity extends Activity {
                 draftIds.add(id);
             }
         }
+        hidden = savedInstanceState != null && savedInstanceState.containsKey(DRAFT_HIDDEN)
+                ? new HashSet<>(savedInstanceState.getStringArrayList(DRAFT_HIDDEN))
+                : CalendarWidgetPreferences.hiddenEvents(this, appWidgetId);
+        visibilityButton = findViewById(R.id.calendar_event_visibility);
+        visibilityButton.setOnClickListener(view -> loadVisibilityChoices());
         statusView = findViewById(R.id.calendar_config_status);
         grantButton = findViewById(R.id.calendar_grant_permission);
         syncButton = findViewById(R.id.calendar_sync_access);
@@ -123,9 +135,96 @@ public class CalendarWidgetConfigureActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (visibilityDialog != null) {
+            visibilityDialog.dismiss();
+        }
         accountCheck.cancel();
         executor.shutdownNow();
         super.onDestroy();
+    }
+
+    private void loadVisibilityChoices() {
+        Set<Long> selected = selectedIds();
+        if (selected.isEmpty()) {
+            showSyncStatus(R.string.calendar_config_select_one);
+            return;
+        }
+        int days = workweekMode.isChecked() ? 5 : 7;
+        WeekWindow week = WeekWindow.containing(System.currentTimeMillis(),
+                CalendarWidgetPreferences.weekOffset(this, appWidgetId), TimeZone.getDefault());
+        visibilityButton.setEnabled(false);
+        executor.execute(() -> {
+            List<CalendarEvent> result;
+            try {
+                result = new CalendarRepository(getContentResolver()).loadEvents(
+                        week.startMillis(), week.endExclusiveMillis(days), selected, accountCheck);
+            } catch (RuntimeException unavailable) {
+                result = null;
+            }
+            List<CalendarEvent> events = result;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                visibilityButton.setEnabled(true);
+                if (!selected.equals(selectedIds()) || !hasCalendarPermission()
+                        || days != (workweekMode.isChecked() ? 5 : 7)) {
+                    return;
+                }
+                if (events == null) {
+                    showSyncStatus(R.string.calendar_config_visibility_error);
+                } else {
+                    showVisibilityChoices(events, week, days);
+                }
+            });
+        });
+    }
+
+    private void showVisibilityChoices(List<CalendarEvent> events, WeekWindow week, int days) {
+        List<String> keys = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        java.text.DateFormat date = android.text.format.DateFormat.getMediumDateFormat(this);
+        java.text.DateFormat time = android.text.format.DateFormat.getTimeFormat(this);
+        for (CalendarEvent event : events) {
+            if (event.visibilityKey == null || keys.contains(event.visibilityKey)
+                    || !event.overlaps(week.startMillis(), week.endExclusiveMillis(days), week.timeZone())) {
+                continue;
+            }
+            keys.add(event.visibilityKey);
+            date.setTimeZone(event.allDay ? TimeZone.getTimeZone("UTC") : week.timeZone());
+            Date start = new Date(event.beginMillis);
+            String when = date.format(start) + (event.allDay ? "" : " " + time.format(start));
+            String title = event.recurring
+                    ? getString(R.string.calendar_config_visibility_series, event.title) : event.title;
+            labels.add(getString(R.string.calendar_config_visibility_item, when, title));
+        }
+        boolean[] checked = new boolean[keys.size()];
+        for (int i = 0; i < keys.size(); i++) {
+            checked[i] = hidden.contains(keys.get(i));
+        }
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.calendar_config_visibility_title)
+                .setNegativeButton(android.R.string.cancel, null);
+        if (keys.isEmpty()) {
+            dialog.setMessage(R.string.calendar_config_visibility_empty);
+        } else {
+            dialog.setMultiChoiceItems(labels.toArray(new String[0]), checked,
+                    (d, index, value) -> checked[index] = value);
+            dialog.setPositiveButton(android.R.string.ok, (d, which) -> {
+                for (int i = 0; i < keys.size(); i++) {
+                    if (checked[i]) {
+                        hidden.add(keys.get(i));
+                    } else {
+                        hidden.remove(keys.get(i));
+                    }
+                }
+            });
+        }
+        if (!hidden.isEmpty()) {
+            dialog.setNeutralButton(R.string.calendar_config_visibility_restore,
+                    (d, which) -> hidden.clear());
+        }
+        visibilityDialog = dialog.show();
     }
 
     private void checkSyncAccess(boolean openChooser) {
@@ -208,6 +307,9 @@ public class CalendarWidgetConfigureActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        if (hidden != null) {
+            state.putStringArrayList(DRAFT_HIDDEN, new ArrayList<>(hidden));
+        }
         Set<Long> selection = calendarChoices.isEmpty() ? draftIds : selectedIds();
         if (selection != null) {
             long[] ids = new long[selection.size()];
@@ -237,6 +339,7 @@ public class CalendarWidgetConfigureActivity extends Activity {
         statusView.setVisibility(View.VISIBLE);
         grantButton.setVisibility(View.VISIBLE);
         calendarList.setVisibility(View.GONE);
+        visibilityButton.setVisibility(View.GONE);
         syncButton.setVisibility(View.GONE);
         saveButton.setEnabled(false);
     }
@@ -246,6 +349,7 @@ public class CalendarWidgetConfigureActivity extends Activity {
         statusView.setVisibility(View.VISIBLE);
         grantButton.setVisibility(View.GONE);
         calendarList.setVisibility(View.GONE);
+        visibilityButton.setVisibility(View.GONE);
         syncButton.setVisibility(View.GONE);
         saveButton.setEnabled(false);
 
@@ -308,6 +412,7 @@ public class CalendarWidgetConfigureActivity extends Activity {
 
         statusView.setVisibility(View.GONE);
         calendarList.setVisibility(View.VISIBLE);
+        visibilityButton.setVisibility(View.VISIBLE);
         syncButton.setVisibility(Build.VERSION.SDK_INT >= 33 ? View.VISIBLE : View.GONE);
         calendarList.setOnItemClickListener((parent, view, position, id) -> statusView.setVisibility(View.GONE));
         saveButton.setEnabled(true);
@@ -354,6 +459,7 @@ public class CalendarWidgetConfigureActivity extends Activity {
                 selectedIds,
                 CalendarDisplayRange.of(startHour, endHour)
         );
+        CalendarWidgetPreferences.setHiddenEvents(this, appWidgetId, hidden);
         CalendarWidgetProvider.updateWidget(this, AppWidgetManager.getInstance(this), appWidgetId);
 
         Intent result = new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);

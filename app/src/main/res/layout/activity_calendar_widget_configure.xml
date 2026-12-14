@@ -165,6 +165,14 @@
       android:text="@string/calendar_config_sync_access"
       android:visibility="gone" />
 
+    <Button
+      android:id="@+id/calendar_event_visibility"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:minHeight="48dp"
+      android:text="@string/calendar_config_visibility"
+      android:visibility="gone" />
+
     <ListView
       android:id="@+id/calendar_list"
       android:layout_width="match_parent"

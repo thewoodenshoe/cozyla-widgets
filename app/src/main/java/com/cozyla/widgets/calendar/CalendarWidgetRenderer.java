@@ -508,7 +508,7 @@ public final class CalendarWidgetRenderer {
     ) {
         List<CalendarEvent> dayEvents = new ArrayList<>();
         for (CalendarEvent event : events) {
-            if (occursOnDay(event, dayStart, dayEnd, timeZone)) {
+            if (event.overlaps(dayStart, dayEnd, timeZone)) {
                 dayEvents.add(event);
             }
         }
@@ -869,34 +869,6 @@ public final class CalendarWidgetRenderer {
                 ? context.getString(R.string.calendar_widget_continue)
                 : android.text.format.DateFormat.getTimeFormat(context).format(new Date(event.beginMillis));
         return start + "\n" + event.title;
-    }
-
-    private static boolean occursOnDay(
-            CalendarEvent event,
-            long dayStart,
-            long dayEnd,
-            TimeZone displayTimeZone
-    ) {
-        if (event.endMillis <= event.beginMillis) {
-            return false;
-        }
-        if (!event.allDay) {
-            return event.beginMillis < dayEnd && event.endMillis > dayStart;
-        }
-
-        Calendar displayDay = Calendar.getInstance(displayTimeZone);
-        displayDay.setTimeInMillis(dayStart);
-        Calendar utcDay = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
-        utcDay.clear();
-        utcDay.set(
-                displayDay.get(Calendar.YEAR),
-                displayDay.get(Calendar.MONTH),
-                displayDay.get(Calendar.DAY_OF_MONTH)
-        );
-        long allDayStart = utcDay.getTimeInMillis();
-        utcDay.add(Calendar.DAY_OF_MONTH, 1);
-        long allDayEnd = utcDay.getTimeInMillis();
-        return event.beginMillis < allDayEnd && event.endMillis > allDayStart;
     }
 
     private static boolean sameLocalDate(long first, long second, TimeZone timeZone) {

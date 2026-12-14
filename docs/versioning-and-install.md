@@ -16,9 +16,9 @@ Project policy:
 
 Current release:
 
-- `versionCode = 35`
-- `versionName = "0.12.9"`
-- Purpose: provide optional Android account access for calendar refresh and distinguish a local read from a sync request.
+- `versionCode = 36`
+- `versionName = "0.12.10"`
+- Purpose: count shared Google invitations once and provide reversible, per-widget event visibility.
 
 ## Install Path
 

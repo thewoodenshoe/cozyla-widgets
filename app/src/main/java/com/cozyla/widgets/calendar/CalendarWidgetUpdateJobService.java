@@ -152,6 +152,7 @@ public final class CalendarWidgetUpdateJobService extends JobService {
         List<CalendarEvent> events = repository.loadEvents(
                 week.startMillis(), week.endExclusiveMillis(mode.dayCount()), ids, signal);
         signal.throwIfCanceled();
+        CalendarWidgetPreferences.removeHiddenEvents(context, id, events);
         return CalendarWidgetRenderer.render(context, id, events, now, refresh);
     }
 }

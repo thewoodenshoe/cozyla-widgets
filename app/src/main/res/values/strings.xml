@@ -30,6 +30,13 @@
   <string name="calendar_sync_local">Device only at %1$s</string>
   <string name="calendar_sync_access">Sync access needed in settings</string>
   <string name="calendar_sync_partial">Sync request incomplete</string>
+  <string name="calendar_config_visibility">Hide events on this widget</string>
+  <string name="calendar_config_visibility_title">Hide from this widget</string>
+  <string name="calendar_config_visibility_series">%1$s (series)</string>
+  <string name="calendar_config_visibility_item">%1$s: %2$s</string>
+  <string name="calendar_config_visibility_restore">Show all</string>
+  <string name="calendar_config_visibility_empty">No events available for this week.</string>
+  <string name="calendar_config_visibility_error">Could not load events. Try again.</string>
   <string name="calendar_config_sync_access">Allow account refresh</string>
   <string name="calendar_config_sync_choose">Choose an account for calendar refresh. Android shares its name with Cozyla Widgets.</string>
   <string name="calendar_config_sync_more">Some selected accounts still need access.</string>
