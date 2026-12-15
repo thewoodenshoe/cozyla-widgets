@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/countdown_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/countdown_widget_background"
+  android:orientation="vertical"
+  android:padding="12dp">
+
+  <include layout="@layout/countdown_display" />
+
+  <LinearLayout
+    android:id="@+id/countdown_adjustments"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    android:orientation="vertical">
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="48dp"
+      android:baselineAligned="false"
+      android:orientation="horizontal">
+      <Button
+        android:id="@+id/countdown_subtract_minute"
+        style="@style/CountdownControl"
+        android:layout_marginEnd="8dp"
+        android:text="@string/countdown_minus_minute" />
+      <Button
+        android:id="@+id/countdown_add_minute"
+        style="@style/CountdownControl"
+        android:text="@string/countdown_plus_minute" />
+    </LinearLayout>
+
+    <LinearLayout
+      android:layout_marginTop="6dp"
+      android:layout_width="match_parent"
+      android:layout_height="48dp"
+      android:baselineAligned="false"
+      android:orientation="horizontal">
+      <Button
+        android:id="@+id/countdown_subtract_ten_seconds"
+        style="@style/CountdownControl"
+        android:layout_marginEnd="8dp"
+        android:text="@string/countdown_minus_seconds" />
+      <Button
+        android:id="@+id/countdown_add_ten_seconds"
+        style="@style/CountdownControl"
+        android:text="@string/countdown_plus_seconds" />
+    </LinearLayout>
+  </LinearLayout>
+
+  <include layout="@layout/countdown_actions" />
+</LinearLayout>

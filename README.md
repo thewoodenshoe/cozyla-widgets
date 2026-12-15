@@ -10,13 +10,13 @@ One install adds all of these widgets:
 
 | Widget | Version | What it does | Setup needed |
 | --- | --- | --- | --- |
-| Clock | 0.13.0 | Shows the current time and date. | None. |
-| Week Calendar | 0.13.0 | Shows a Monday-first Week or Workweek calendar from calendars already synced on the tablet. | Add your Google account to Android and allow calendar access. |
-| Quote of the Day | 0.13.0 | Fetches a daily quote with author attribution and keeps a built-in fallback quote. | Internet helps, but it still shows a built-in quote if offline. |
-| Chore Wheel | 0.13.0 | Lets you enter chores and tap the wheel center to launch a casino-style animated picker. | Enter 2 to 8 chores. Slot 8 can optionally be green `No chores`. |
-| Countdown | 0.13.0 | Counts down on the home screen and sounds a two-part horn at zero. | On Android 12 or newer, allow alarms when prompted. |
-| Weather | 0.13.0 | Shows weather, UV strength, tides, and a graphical moon phase. | Search for a city. Default is Charleston, SC. Add a NOAA tide station only if you want tide cards. |
-| Photo Frame | 0.13.0 | Shows one selected photo or a slideshow from photos picked on the tablet. | Pick photos through Android's photo picker or file browser. |
+| Clock | 0.13.1 | Shows the current time and date. | None. |
+| Week Calendar | 0.13.1 | Shows a Monday-first Week or Workweek calendar from calendars already synced on the tablet. | Add your Google account to Android and allow calendar access. |
+| Quote of the Day | 0.13.1 | Fetches a daily quote with author attribution and keeps a built-in fallback quote. | Internet helps, but it still shows a built-in quote if offline. |
+| Chore Wheel | 0.13.1 | Lets you enter chores and tap the wheel center to launch a casino-style animated picker. | Enter 2 to 8 chores. Slot 8 can optionally be green `No chores`. |
+| Countdown | 0.13.1 | Counts down on the home screen and plays an alert at zero. | On Android 12 or newer, allow alarms when prompted. |
+| Weather | 0.13.1 | Shows weather, UV strength, tides, and a graphical moon phase. | Search for a city. Default is Charleston, SC. Add a NOAA tide station only if you want tide cards. |
+| Photo Frame | 0.13.1 | Shows one selected photo or a slideshow from photos picked on the tablet. | Pick photos through Android's photo picker or file browser. |
 
 Open the **Cozyla Widgets** app on the tablet to see the installed app version. The version above should match that screen after you install.
 
@@ -192,7 +192,9 @@ When you add it, enter chores and optionally make slot 8 a green `No chores` slo
 
 1. If you see **Allow alarms**, tap it, allow **Alarms & reminders** for Cozyla Widgets and go back to the home screen. This is only for the timer. Check that the tablet's **Alarm** volume is audible.
 2. Set a time with the minute and ten-second buttons. Tap **Start**. The timer counts down on the home screen. Tap **Pause** to stop and **Start** to continue. **Reset** returns to the time you set.
-3. At zero, listen for two horn blasts. The tablet also vibrates if supported. Tap **Start** to repeat the timer.
+3. At zero, the timer plays your alert (two horn blasts by default). The tablet also vibrates if supported. Tap **Start** to repeat the timer.
+
+For a personal sound, give your coding assistant a short recording (up to eight seconds) and ask it to use the [local sound instructions](docs/widget-catalog.md#countdown) before installing. The recording stays out of GitHub. Don't share the resulting installation file: it contains your recording.
 
 If taps do nothing on your launcher, open **Cozyla Widgets**, turn on **Countdown: use legacy controls** and try again. Test a short timer before relying on it. Don't turn off alarm access during a countdown: Android cancels pending alarms.
 

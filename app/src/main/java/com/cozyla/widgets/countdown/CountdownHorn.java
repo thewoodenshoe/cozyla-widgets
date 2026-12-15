@@ -11,6 +11,11 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.util.Log;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+
 final class CountdownHorn {
     static final int RATE = 24000;
 
@@ -34,7 +39,7 @@ final class CountdownHorn {
                 Log.w("Countdown", "Vibration unavailable", e);
             }
             try {
-                sound();
+                sound(alert(app));
             } catch (RuntimeException e) {
                 Log.w("Countdown", "Timer alert unavailable", e);
             } finally {
@@ -45,8 +50,34 @@ final class CountdownHorn {
         }, "CountdownHorn").start();
     }
 
-    private static void sound() {
-        short[] data = samples();
+    private static short[] alert(Context context) {
+        try (InputStream input = context.getAssets().open("countdown_alert.pcm")) {
+            return readAlert(input);
+        } catch (IOException unavailable) {
+            return samples();
+        }
+    }
+
+    // Local builds may include raw mono PCM. Bound playback to fit the receiver lifetime.
+    static short[] readAlert(InputStream input) throws IOException {
+        byte[] bytes = new byte[8 * RATE * 2];
+        int length = 0;
+        while (length < bytes.length) {
+            int read = input.read(bytes, length, bytes.length - length);
+            if (read < 0) {
+                break;
+            }
+            length += read;
+        }
+        if (length == 0 || length % 2 != 0 || input.read() != -1) {
+            return samples();
+        }
+        short[] pcm = new short[length / 2];
+        ByteBuffer.wrap(bytes, 0, length).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm);
+        return pcm;
+    }
+
+    private static void sound(short[] data) {
         AudioTrack track = new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
