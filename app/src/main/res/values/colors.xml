@@ -34,12 +34,12 @@
   <color name="chore_widget_accent">#D9A62D</color>
   <color name="chore_spin_background">#050507</color>
 
-  <color name="countdown_background_start">#10192E</color>
-  <color name="countdown_background_end">#5B2A86</color>
-  <color name="countdown_panel">#24D2C3</color>
-  <color name="countdown_text">#FFFFFF</color>
-  <color name="countdown_secondary">#DCE8FF</color>
-  <color name="countdown_dark">#081421</color>
+  <color name="countdown_surface">@color/calendar_widget_background</color>
+  <color name="countdown_text">@color/calendar_widget_text</color>
+  <color name="countdown_secondary">@color/calendar_widget_secondary</color>
+  <color name="countdown_accent">@color/calendar_widget_today</color>
+  <color name="countdown_on_accent">@color/calendar_widget_today_text</color>
+  <color name="countdown_control">#EAF2F0</color>
 
   <color name="weather_widget_background">#112A4B</color>
 </resources>

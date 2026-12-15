@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+  <LinearLayout
+    android:id="@+id/countdown_header"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="4dp"
+    android:visibility="gone">
+
+    <TextView
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:drawableStart="@drawable/ic_countdown_timer"
+      android:drawablePadding="5dp"
+      android:ellipsize="end"
+      android:fontFamily="sans-serif-medium"
+      android:gravity="center_vertical"
+      android:maxLines="1"
+      android:text="@string/countdown_title"
+      android:textColor="@color/countdown_text"
+      android:textSize="16sp" />
+
+    <TextView
+      android:id="@+id/countdown_status"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:text="@string/countdown_ready"
+      android:textColor="@color/countdown_secondary"
+      android:textSize="12sp" />
+  </LinearLayout>
+
+  <FrameLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1">
+
+    <Chronometer
+      android:id="@+id/countdown_chronometer"
+      style="@style/CountdownDigits"
+      android:visibility="gone" />
+
+    <TextView
+      android:id="@+id/countdown_static_time"
+      style="@style/CountdownDigits"
+      android:text="@string/countdown_initial_time" />
+  </FrameLayout>
+</merge>

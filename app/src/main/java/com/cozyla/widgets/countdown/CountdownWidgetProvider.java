@@ -9,11 +9,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.SizeF;
 import android.view.View;
 import android.widget.RemoteViews;
 
 import com.cozyla.widgets.R;
 import com.cozyla.widgets.countdown.CountdownPreferences.State;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class CountdownWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_ADD_MINUTE = "com.cozyla.widgets.countdown.ADD_MINUTE";
@@ -140,15 +144,31 @@ public class CountdownWidgetProvider extends AppWidgetProvider {
 
     static RemoteViews buildViews(Context context, int id) {
         State state = CountdownPreferences.state(context, id);
-        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_countdown);
+        Bundle options = AppWidgetManager.getInstance(context).getAppWidgetOptions(id);
+        if (Build.VERSION.SDK_INT >= 31) {
+            Map<SizeF, RemoteViews> layouts = new LinkedHashMap<>();
+            for (SizeF size : new SizeF[] {new SizeF(150, 120), new SizeF(150, 190),
+                    new SizeF(150, 260), new SizeF(276, 260)}) {
+                layouts.put(size, sizedViews(context, id, state, (int) size.getWidth(), (int) size.getHeight()));
+            }
+            return new RemoteViews(layouts);
+        }
+        return sizedViews(context, id, state,
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 212),
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 150));
+    }
+
+    static RemoteViews sizedViews(Context context, int id, State state, int width, int height) {
+        // Some hosts allocate less than minResizeWidth. Stack the control pairs when tall.
+        boolean tall = width < 276 && height >= 260;
+        RemoteViews views = new RemoteViews(context.getPackageName(),
+                tall ? R.layout.widget_countdown_tall : R.layout.widget_countdown);
         boolean running = state.running && !state.due();
         boolean allow = !running && !CountdownAlarm.available(context);
         boolean empty = !running && state.remainingMillis == 0 && state.presetMillis == 0;
         int status = running ? R.string.countdown_running : state.done || state.due() ? R.string.countdown_done
                 : state.remainingMillis != state.presetMillis ? R.string.countdown_paused : R.string.countdown_ready;
-        int height = AppWidgetManager.getInstance(context).getAppWidgetOptions(id)
-                .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
-        views.setViewVisibility(R.id.countdown_status, running || height >= 190 ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.countdown_header, running || height >= 190 ? View.VISIBLE : View.GONE);
         views.setTextViewText(R.id.countdown_status, context.getString(status));
         views.setTextViewText(R.id.countdown_start_pause, context.getString(allow
                 ? R.string.countdown_allow : running ? R.string.countdown_pause : R.string.countdown_start));
@@ -156,7 +176,7 @@ public class CountdownWidgetProvider extends AppWidgetProvider {
         views.setInt(R.id.countdown_start_pause, "setBackgroundResource",
                 empty && !allow ? R.drawable.countdown_control_background : R.drawable.countdown_start_background);
         views.setTextColor(R.id.countdown_start_pause,
-                context.getColor(empty && !allow ? R.color.countdown_secondary : R.color.countdown_dark));
+                context.getColor(empty && !allow ? R.color.countdown_secondary : R.color.countdown_on_accent));
         views.setTextViewText(R.id.countdown_static_time, CountdownFormatter.display(state.remainingMillis));
         boolean live = running && Build.VERSION.SDK_INT >= 24;
         if (Build.VERSION.SDK_INT >= 24) {

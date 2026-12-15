@@ -1,5 +1,6 @@
 package com.cozyla.widgets.countdown;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -25,6 +26,8 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAlarmManager;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.time.Duration;
 
 @RunWith(RobolectricTestRunner.class)
@@ -123,6 +126,22 @@ public class CountdownWidgetProviderTest {
         assertEquals(1, alarms.getScheduledAlarms().size());
         assertTrue(CountdownPreferences.state(context, b).running);
         assertEquals("05:00", staticDisplay(context, a));
+    }
+
+    @Test
+    public void localSoundPreservesPcmAndRejectsInvalidOrOverlongClips() throws IOException {
+        byte[] clip = new byte[CountdownHorn.RATE * 2 * 8];
+        clip[0] = 1;
+        clip[1] = 2;
+        clip[clip.length - 1] = -1;
+        short[] audio = CountdownHorn.readAlert(new ByteArrayInputStream(clip));
+        assertEquals(8 * CountdownHorn.RATE, audio.length);
+        assertEquals(513, audio[0]);
+        assertEquals(-256, audio[audio.length - 1]);
+        for (int invalid : new int[] {0, 3, clip.length + 2}) {
+            assertArrayEquals(CountdownHorn.samples(),
+                    CountdownHorn.readAlert(new ByteArrayInputStream(new byte[invalid])));
+        }
     }
 
     @Test

@@ -1,11 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-  <gradient
-    android:angle="135"
-    android:endColor="@color/countdown_background_end"
-    android:startColor="@color/countdown_background_start" />
-  <stroke
-    android:width="1dp"
-    android:color="#7FECE4" />
-  <corners android:radius="16dp" />
+  <solid android:color="@color/countdown_surface" />
+  <corners android:radius="24dp" />
 </shape>

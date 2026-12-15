@@ -101,6 +101,7 @@
   <string name="countdown_plus_seconds">+10s</string>
   <string name="countdown_minus_seconds">-10s</string>
   <string name="countdown_widget_description">Resizable kitchen timer widget with in-widget controls</string>
+  <string name="countdown_title">Timer</string>
   <string name="countdown_ready">Ready</string>
   <string name="countdown_running">Running</string>
   <string name="countdown_start">Start</string>

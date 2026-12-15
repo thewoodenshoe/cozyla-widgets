@@ -16,9 +16,9 @@ Project policy:
 
 Current release:
 
-- `versionCode = 39`
-- `versionName = "0.13.0"`
-- Purpose: fix delayed Countdown starts, count down in the launcher, and play a horn at zero. On Android 12+ check Alarms & reminders access before testing.
+- `versionCode = 40`
+- `versionName = "0.13.1"`
+- Purpose: match Countdown to the calendar, stack adjustment controls in tall placements and support an optional local timer sound.
 
 ## Install Path
 

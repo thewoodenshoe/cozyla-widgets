@@ -6,13 +6,13 @@ This project is a catalog of Android widgets. Each widget should be independentl
 
 | ID | Name | Version | Provider | Layout | Status |
 | --- | --- | --- | --- | --- | --- |
-| `clock` | Clock | 0.13.0 | `com.cozyla.widgets.clock.ClockWidgetProvider` | `widget_clock.xml` | MVP |
-| `calendar` | Week Calendar | 0.13.0 | `com.cozyla.widgets.calendar.CalendarWidgetProvider` | `widget_calendar.xml` | Android 14 emulator and Cozyla tested |
-| `quote` | Quote of the Day | 0.13.0 | `com.cozyla.widgets.quote.QuoteWidgetProvider` | `widget_quote.xml` | MVP |
-| `chores` | Chore Wheel | 0.13.0 | `com.cozyla.widgets.chores.ChoreWheelProvider` | `widget_chore_wheel.xml` | MVP |
-| `countdown` | Countdown | 0.13.0 | `com.cozyla.widgets.countdown.CountdownWidgetProvider` | `widget_countdown.xml` | MVP |
-| `weather` | Weather | 0.13.0 | `com.cozyla.widgets.weather.WeatherWidgetProvider` | `widget_weather.xml` | MVP |
-| `photos` | Photo Frame | 0.13.0 | `com.cozyla.widgets.photos.PhotoFrameWidgetProvider` | `widget_photo_frame.xml` | MVP |
+| `clock` | Clock | 0.13.1 | `com.cozyla.widgets.clock.ClockWidgetProvider` | `widget_clock.xml` | MVP |
+| `calendar` | Week Calendar | 0.13.1 | `com.cozyla.widgets.calendar.CalendarWidgetProvider` | `widget_calendar.xml` | Android 14 emulator and Cozyla tested |
+| `quote` | Quote of the Day | 0.13.1 | `com.cozyla.widgets.quote.QuoteWidgetProvider` | `widget_quote.xml` | MVP |
+| `chores` | Chore Wheel | 0.13.1 | `com.cozyla.widgets.chores.ChoreWheelProvider` | `widget_chore_wheel.xml` | MVP |
+| `countdown` | Countdown | 0.13.1 | `com.cozyla.widgets.countdown.CountdownWidgetProvider` | `widget_countdown.xml` | MVP |
+| `weather` | Weather | 0.13.1 | `com.cozyla.widgets.weather.WeatherWidgetProvider` | `widget_weather.xml` | MVP |
+| `photos` | Photo Frame | 0.13.1 | `com.cozyla.widgets.photos.PhotoFrameWidgetProvider` | `widget_photo_frame.xml` | MVP |
 
 ## Week Calendar
 
@@ -55,8 +55,10 @@ Direct Google OAuth is intentionally not embedded in the widget. Android owns ac
 
 - Start, Pause, Reset and duration changes use private, immutable foreground broadcasts. Select the legacy no-display Activity in the app only for launchers that miss taps.
 - Android 7+ uses the launcher's [countdown chronometer](https://developer.android.com/reference/android/widget/RemoteViews#setChronometerCountDown(int,%20boolean)) with an [elapsed realtime](https://developer.android.com/reference/android/os/SystemClock#elapsedRealtime()) deadline. Only the displayed seconds round up. Android 6 redraws once per second while the process is alive.
-- Each timer uses one [exact wakeup alarm](https://developer.android.com/develop/background-work/services/alarms) at the deadline. A local callback covers short timers Android may defer. Both routes share one completion check. A short synthesized horn uses alarm volume; Do Not Disturb, device sleep policies and the user's audio settings still apply.
+- Each timer uses one [exact wakeup alarm](https://developer.android.com/develop/background-work/services/alarms) at the deadline. A local callback covers short timers Android may defer. Both routes share one completion check. The completion sound uses alarm volume; Do Not Disturb, device sleep policies and the user's audio settings still apply.
 - On Android 12+ grant Alarms & reminders before starting. Revoking access cancels alarms. Package refresh and reboot restore active timers, not expired alerts from an earlier boot or install.
+- The default alert is a synthesized horn. For a private debug build, decode a recording to headerless mono signed 16-bit little-endian PCM at 24 kHz, at most eight seconds, in `app/src/debug/assets/countdown_alert.pcm` (gitignored). Do not include source metadata. Verify the asset locally in the APK; never share that APK. Without this file the same code builds with the default horn.
+- The launcher may undercut the declared minimum width. At 260 dp or taller and below 276 dp wide, pair the minute controls above the second controls. Test 179 x 362 dp as well as the advertised sizes.
 - Minimum 212 x 150 dp. Test the hour boundary, rapid taps, zero, repeated starts, a paused timer, a second widget and the compatibility control on the actual launcher.
 
 ## Weather

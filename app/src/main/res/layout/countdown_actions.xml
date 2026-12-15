@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="48dp"
+  android:baselineAligned="false"
+  android:orientation="horizontal">
+
+  <Button
+    android:id="@+id/countdown_start_pause"
+    style="@style/CountdownControl"
+    android:layout_marginEnd="6dp"
+    android:layout_width="0dp"
+    android:layout_weight="1.25"
+    android:background="@drawable/countdown_start_background"
+    android:text="@string/countdown_start"
+    android:textColor="@color/countdown_on_accent" />
+
+  <Button
+    android:id="@+id/countdown_reset"
+    style="@style/CountdownControl"
+    android:text="@string/countdown_reset" />
+</LinearLayout>
