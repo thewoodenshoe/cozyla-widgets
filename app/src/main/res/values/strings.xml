@@ -95,7 +95,11 @@
   <string name="chore_spin_done">Done</string>
 
   <string name="countdown_widget_name">Countdown</string>
-  <string name="countdown_widget_title">Countdown</string>
+  <string name="countdown_initial_time">05:00</string>
+  <string name="countdown_plus_minute">+1m</string>
+  <string name="countdown_minus_minute">-1m</string>
+  <string name="countdown_plus_seconds">+10s</string>
+  <string name="countdown_minus_seconds">-10s</string>
   <string name="countdown_widget_description">Resizable kitchen timer widget with in-widget controls</string>
   <string name="countdown_ready">Ready</string>
   <string name="countdown_running">Running</string>
@@ -103,6 +107,10 @@
   <string name="countdown_pause">Pause</string>
   <string name="countdown_reset">Reset</string>
   <string name="countdown_done">Done</string>
+  <string name="countdown_paused">Paused</string>
+  <string name="countdown_allow">Allow alarms</string>
+  <string name="countdown_access_help">Allow alarms and reminders for Cozyla Widgets in Android settings so the timer can sound at zero.</string>
+  <string name="countdown_compat">Countdown: use legacy controls for launchers that ignore taps</string>
 
   <string name="weather_widget_name">Weather</string>
   <string name="weather_widget_description">Resizable weather, UV, tide, and moon widget</string>

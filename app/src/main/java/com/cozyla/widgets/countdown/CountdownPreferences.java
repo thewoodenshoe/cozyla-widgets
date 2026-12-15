@@ -1,111 +1,133 @@
 package com.cozyla.widgets.countdown;
 
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Build;
+import android.os.SystemClock;
+import android.provider.Settings;
 
-public final class CountdownPreferences {
+final class CountdownPreferences {
     private static final String PREFERENCES = "countdown_widget_preferences";
-    private static final String KEY_DURATION_PREFIX = "duration_";
-    private static final String KEY_TARGET_PREFIX = "target_";
-    private static final String KEY_RUNNING_PREFIX = "running_";
-    private static final String KEY_DONE_PREFIX = "done_";
-    private static final long DEFAULT_DURATION_MILLIS = 5L * 60L * 1000L;
-    private static final long MAX_DURATION_MILLIS = 99L * 60L * 1000L + 59L * 1000L;
+    private static final long DEFAULT_DURATION_MILLIS = 300_000L;
+    private static final long MAX_DURATION_MILLIS = 5_999_000L;
 
     private CountdownPreferences() {
     }
 
-    public static State state(Context context, int appWidgetId, long nowMillis) {
-        long storedDuration = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                .getLong(KEY_DURATION_PREFIX + appWidgetId, DEFAULT_DURATION_MILLIS);
-        boolean running = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                .getBoolean(KEY_RUNNING_PREFIX + appWidgetId, false);
-        boolean done = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                .getBoolean(KEY_DONE_PREFIX + appWidgetId, false);
-        long targetMillis = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                .getLong(KEY_TARGET_PREFIX + appWidgetId, nowMillis + storedDuration);
-        long remaining = running ? Math.max(0L, targetMillis - nowMillis) : clampDuration(storedDuration);
-        if (running && remaining == 0L) {
-            running = false;
-            done = true;
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
+    }
+
+    static int boot(Context context) {
+        return Build.VERSION.SDK_INT >= 24
+                ? Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1)
+                : -1;
+    }
+
+    static State state(Context context, int id) {
+        return state(context, id, SystemClock.elapsedRealtime(), System.currentTimeMillis(), boot(context));
+    }
+
+    // The wall target is only for crossing a reboot or upgrading a pre-monotonic timer.
+    static State state(Context context, int id, long elapsed, long wall, int boot) {
+        SharedPreferences p = prefs(context);
+        long stored = clampDuration(p.getLong("duration_" + id, DEFAULT_DURATION_MILLIS));
+        long preset = p.getLong("preset_" + id, stored);
+        boolean active = p.getBoolean("running_" + id, false);
+        if (!active) {
+            return new State(stored, preset, 0, false, p.getBoolean("done_" + id, false));
         }
-        return new State(clampDuration(remaining), targetMillis, running, done);
-    }
 
-    public static void setDuration(Context context, int appWidgetId, long durationMillis) {
-        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                .edit()
-                .putLong(KEY_DURATION_PREFIX + appWidgetId, clampDuration(durationMillis))
-                .putBoolean(KEY_RUNNING_PREFIX + appWidgetId, false)
-                .putBoolean(KEY_DONE_PREFIX + appWidgetId, false)
-                .remove(KEY_TARGET_PREFIX + appWidgetId)
-                .commit();
-    }
-
-    public static void start(Context context, int appWidgetId, long nowMillis) {
-        State state = state(context, appWidgetId, nowMillis);
-        long duration = state.remainingMillis <= 0L ? DEFAULT_DURATION_MILLIS : state.remainingMillis;
-        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                .edit()
-                .putLong(KEY_DURATION_PREFIX + appWidgetId, duration)
-                .putLong(KEY_TARGET_PREFIX + appWidgetId, nowMillis + duration)
-                .putBoolean(KEY_RUNNING_PREFIX + appWidgetId, true)
-                .putBoolean(KEY_DONE_PREFIX + appWidgetId, false)
-                .commit();
-    }
-
-    public static void pause(Context context, int appWidgetId, long nowMillis) {
-        State state = state(context, appWidgetId, nowMillis);
-        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                .edit()
-                .putLong(KEY_DURATION_PREFIX + appWidgetId, state.remainingMillis)
-                .putBoolean(KEY_RUNNING_PREFIX + appWidgetId, false)
-                .putBoolean(KEY_DONE_PREFIX + appWidgetId, false)
-                .remove(KEY_TARGET_PREFIX + appWidgetId)
-                .commit();
-    }
-
-    public static void finish(Context context, int appWidgetId) {
-        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                .edit()
-                .putLong(KEY_DURATION_PREFIX + appWidgetId, 0L)
-                .putBoolean(KEY_RUNNING_PREFIX + appWidgetId, false)
-                .putBoolean(KEY_DONE_PREFIX + appWidgetId, true)
-                .remove(KEY_TARGET_PREFIX + appWidgetId)
-                .commit();
-    }
-
-    public static void reset(Context context, int appWidgetId) {
-        setDuration(context, appWidgetId, DEFAULT_DURATION_MILLIS);
-    }
-
-    public static void delete(Context context, int appWidgetId) {
-        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                .edit()
-                .remove(KEY_DURATION_PREFIX + appWidgetId)
-                .remove(KEY_TARGET_PREFIX + appWidgetId)
-                .remove(KEY_RUNNING_PREFIX + appWidgetId)
-                .remove(KEY_DONE_PREFIX + appWidgetId)
-                .commit();
-    }
-
-    public static long clampDuration(long durationMillis) {
-        if (durationMillis < 0L) {
-            return 0L;
+        long deadline = p.getLong("elapsed_" + id, 0);
+        if (deadline == 0 || p.getInt("boot_" + id, -1) != boot
+                || (boot < 0 && deadline - elapsed > stored)) {
+            long remaining = Math.min(stored, p.getLong("target_" + id, wall) - wall);
+            deadline = elapsed + Math.max(0, remaining);
+            // Earlier builds never cleared running_ on expiry. Do not sound a
+            // kitchen timer from a previous install or while the tablet was off.
+            if (remaining <= 0) {
+                stopped(context, id, 0).putLong("preset_" + id, preset)
+                        .putBoolean("done_" + id, true).apply();
+                return new State(0, preset, 0, false, true);
+            }
+            saveRunning(context, id, remaining, preset, elapsed, wall, boot);
         }
-        return Math.min(durationMillis, MAX_DURATION_MILLIS);
+        return new State(Math.max(0, deadline - elapsed), preset, deadline, true, false);
     }
 
-    public static final class State {
-        public final long remainingMillis;
-        public final long targetMillis;
-        public final boolean running;
-        public final boolean done;
+    static void setDuration(Context context, int id, long duration) {
+        long value = clampDuration(duration);
+        stopped(context, id, value).putLong("preset_" + id, value).apply();
+    }
 
-        State(long remainingMillis, long targetMillis, boolean running, boolean done) {
-            this.remainingMillis = remainingMillis;
-            this.targetMillis = targetMillis;
+    static void start(Context context, int id, long duration) {
+        saveRunning(context, id, duration, prefs(context).getLong("preset_" + id, duration),
+                SystemClock.elapsedRealtime(), System.currentTimeMillis(), boot(context));
+    }
+
+    static void saveRunning(Context context, int id, long duration, long preset, long elapsed, long wall, int boot) {
+        prefs(context).edit()
+                .putLong("preset_" + id, preset)
+                .putLong("duration_" + id, duration)
+                .putLong("target_" + id, wall + duration)
+                .putLong("elapsed_" + id, elapsed + duration)
+                .putInt("boot_" + id, boot)
+                .putBoolean("running_" + id, true)
+                .putBoolean("done_" + id, false)
+                .apply();
+    }
+
+    private static SharedPreferences.Editor stopped(Context context, int id, long duration) {
+        return prefs(context).edit()
+                .putLong("duration_" + id, duration)
+                .putBoolean("running_" + id, false)
+                .putBoolean("done_" + id, false)
+                .remove("elapsed_" + id)
+                .remove("boot_" + id)
+                .remove("target_" + id);
+    }
+
+    static void pause(Context context, int id, State state) {
+        stopped(context, id, state.remainingMillis).putLong("preset_" + id, state.presetMillis).apply();
+    }
+
+    // Receiver callbacks are serialized on the main thread. Claim before starting audio.
+    static boolean finishIfDue(Context context, int id) {
+        State state = state(context, id);
+        if (!state.due()) {
+            return false;
+        }
+        stopped(context, id, 0).putLong("preset_" + id, state.presetMillis)
+                .putBoolean("done_" + id, true).apply();
+        return true;
+    }
+
+    static void delete(Context context, int id) {
+        stopped(context, id, 0).remove("duration_" + id).remove("preset_" + id)
+                .remove("running_" + id).remove("done_" + id).apply();
+    }
+
+    static long clampDuration(long durationMillis) {
+        return Math.max(0, Math.min(durationMillis, MAX_DURATION_MILLIS));
+    }
+
+    static final class State {
+        final long remainingMillis;
+        final long presetMillis;
+        final long deadline;
+        final boolean running;
+        final boolean done;
+
+        State(long remaining, long preset, long deadline, boolean running, boolean done) {
+            this.remainingMillis = remaining;
+            this.presetMillis = preset;
+            this.deadline = deadline;
             this.running = running;
             this.done = done;
+        }
+
+        boolean due() {
+            return running && remainingMillis == 0;
         }
     }
 }

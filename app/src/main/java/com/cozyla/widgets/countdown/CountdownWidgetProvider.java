@@ -7,16 +7,13 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.media.AudioManager;
-import android.media.ToneGenerator;
 import android.os.Build;
-import android.os.SystemClock;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
+import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
 
 import com.cozyla.widgets.R;
+import com.cozyla.widgets.countdown.CountdownPreferences.State;
 
 public class CountdownWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_ADD_MINUTE = "com.cozyla.widgets.countdown.ADD_MINUTE";
@@ -26,238 +23,169 @@ public class CountdownWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_START_PAUSE = "com.cozyla.widgets.countdown.START_PAUSE";
     public static final String ACTION_RESET = "com.cozyla.widgets.countdown.RESET";
     public static final String ACTION_FINISH = "com.cozyla.widgets.countdown.FINISH";
-    public static final String ACTION_TICK = "com.cozyla.widgets.countdown.TICK";
-
-    private static final long MINUTE = 60_000L;
-    private static final long TEN_SECONDS = 10_000L;
-    private static final long TICK_MILLIS = 1_000L;
+    static final String ACTION_ALLOW = "com.cozyla.widgets.countdown.ALLOW";
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        super.onReceive(context, intent);
         String action = intent.getAction();
-        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+        int id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+        if (ACTION_FINISH.equals(action)) {
+            if (CountdownPreferences.finishIfDue(context, id)) {
+                CountdownAlarm.cancel(context, id);
+                render(context, id);
+                CountdownHorn.play(context, goAsync());
+            }
+        } else if (AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED.equals(action)) {
             refreshAllWidgets(context);
-            return;
-        }
-
-        int appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
-        handleAction(context, action, appWidgetId);
-    }
-
-    public static void handleAction(Context context, String action, int appWidgetId) {
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
-            return;
-        }
-
-        long now = System.currentTimeMillis();
-        CountdownPreferences.State state = CountdownPreferences.state(context, appWidgetId, now);
-        if (ACTION_ADD_MINUTE.equals(action)) {
-            adjustStoppedDuration(context, appWidgetId, state, MINUTE);
-        } else if (ACTION_SUBTRACT_MINUTE.equals(action)) {
-            adjustStoppedDuration(context, appWidgetId, state, -MINUTE);
-        } else if (ACTION_ADD_TEN_SECONDS.equals(action)) {
-            adjustStoppedDuration(context, appWidgetId, state, TEN_SECONDS);
-        } else if (ACTION_SUBTRACT_TEN_SECONDS.equals(action)) {
-            adjustStoppedDuration(context, appWidgetId, state, -TEN_SECONDS);
-        } else if (ACTION_START_PAUSE.equals(action)) {
-            if (state.running) {
-                CountdownPreferences.pause(context, appWidgetId, now);
-                cancelAlarms(context, appWidgetId);
-            } else {
-                CountdownPreferences.start(context, appWidgetId, now);
-                CountdownPreferences.State runningState = CountdownPreferences.state(context, appWidgetId, now);
-                scheduleTick(context, appWidgetId, runningState);
-                scheduleFinishAlarm(context, appWidgetId, runningState.targetMillis);
-            }
-        } else if (ACTION_RESET.equals(action)) {
-            CountdownPreferences.reset(context, appWidgetId);
-            cancelAlarms(context, appWidgetId);
-        } else if (ACTION_FINISH.equals(action)) {
-            if (!state.done) {
-                CountdownPreferences.finish(context, appWidgetId);
-                beep(context);
-            }
-            cancelAlarms(context, appWidgetId);
-        } else if (ACTION_TICK.equals(action)) {
-            if (state.running) {
-                scheduleTick(context, appWidgetId, state);
-            } else if (state.done) {
-                cancelTick(context, appWidgetId);
-            }
-        }
-        updateWidget(context, appWidgetId);
-    }
-
-    @Override
-    public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
-        for (int appWidgetId : appWidgetIds) {
-            updateWidget(context, appWidgetId);
-        }
-    }
-
-    @Override
-    public void onDeleted(Context context, int[] appWidgetIds) {
-        for (int appWidgetId : appWidgetIds) {
-            cancelAlarms(context, appWidgetId);
-            CountdownPreferences.delete(context, appWidgetId);
-        }
-    }
-
-    public static void updateWidget(Context context, int appWidgetId) {
-        AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        CountdownPreferences.State state = CountdownPreferences.state(context, appWidgetId, System.currentTimeMillis());
-        manager.updateAppWidget(appWidgetId, buildViews(context, appWidgetId, state));
-        if (state.running) {
-            scheduleTick(context, appWidgetId, state);
+        } else if (action != null && action.startsWith("com.cozyla.widgets.countdown.")) {
+            handleAction(context, action, id);
         } else {
-            cancelTick(context, appWidgetId);
+            super.onReceive(context, intent);
         }
+    }
+
+    static void handleAction(Context context, String action, int id) {
+        if (id == AppWidgetManager.INVALID_APPWIDGET_ID || action == null) {
+            return;
+        }
+        State state = CountdownPreferences.state(context, id);
+        if (state.due()) {
+            deliverDue(context, id);
+            return;
+        }
+        switch (action) {
+            case ACTION_START_PAUSE:
+                if (state.running) {
+                    CountdownPreferences.pause(context, id, state);
+                    CountdownAlarm.cancel(context, id);
+                } else {
+                    long duration = state.done ? state.presetMillis : state.remainingMillis;
+                    if (duration > 0 && CountdownAlarm.available(context)) {
+                        CountdownPreferences.start(context, id, duration);
+                    }
+                }
+                break;
+            case ACTION_RESET:
+                CountdownAlarm.cancel(context, id);
+                CountdownPreferences.setDuration(context, id, state.presetMillis);
+                break;
+            case ACTION_ADD_MINUTE:
+            case ACTION_SUBTRACT_MINUTE:
+            case ACTION_ADD_TEN_SECONDS:
+            case ACTION_SUBTRACT_TEN_SECONDS:
+                if (state.running) {
+                    return;
+                }
+                long step = ACTION_ADD_MINUTE.equals(action) || ACTION_SUBTRACT_MINUTE.equals(action)
+                        ? 60_000L : 10_000L;
+                boolean add = ACTION_ADD_MINUTE.equals(action) || ACTION_ADD_TEN_SECONDS.equals(action);
+                CountdownPreferences.setDuration(context, id, state.remainingMillis + (add ? step : -step));
+                break;
+            default:
+                return;
+        }
+        updateWidget(context, id);
+    }
+
+    @Override
+    public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
+        for (int id : ids) {
+            updateWidget(context, id);
+        }
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
+        render(context, id);
+    }
+
+    @Override
+    public void onDeleted(Context context, int[] ids) {
+        for (int id : ids) {
+            CountdownAlarm.cancel(context, id);
+            CountdownPreferences.delete(context, id);
+        }
+    }
+
+    private static void deliverDue(Context context, int id) {
+        context.sendBroadcast(new Intent(context, CountdownWidgetProvider.class)
+                .setAction(ACTION_FINISH).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id));
+    }
+
+    static void updateWidget(Context context, int id) {
+        State state = CountdownPreferences.state(context, id);
+        if (state.due()) {
+            deliverDue(context, id);
+            return;
+        }
+        if (state.running && !CountdownAlarm.schedule(context, id, state)) {
+            CountdownPreferences.pause(context, id, state);
+            CountdownAlarm.cancel(context, id);
+        }
+        render(context, id);
+    }
+
+    static void render(Context context, int id) {
+        AppWidgetManager.getInstance(context).updateAppWidget(id, buildViews(context, id));
     }
 
     public static void refreshAllWidgets(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         ComponentName provider = new ComponentName(context, CountdownWidgetProvider.class);
-        int[] widgetIds = manager.getAppWidgetIds(provider);
-        for (int widgetId : widgetIds) {
-            updateWidget(context, widgetId);
+        for (int id : manager.getAppWidgetIds(provider)) {
+            updateWidget(context, id);
         }
     }
 
-    static RemoteViews buildViews(Context context, int appWidgetId) {
-        return buildViews(context, appWidgetId, CountdownPreferences.state(context, appWidgetId, System.currentTimeMillis()));
-    }
-
-    private static RemoteViews buildViews(Context context, int appWidgetId, CountdownPreferences.State state) {
+    static RemoteViews buildViews(Context context, int id) {
+        State state = CountdownPreferences.state(context, id);
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_countdown);
-
-        views.setTextViewText(R.id.countdown_status, state.done
-                ? context.getString(R.string.countdown_done)
-                : context.getString(state.running ? R.string.countdown_running : R.string.countdown_ready));
-        views.setTextViewText(R.id.countdown_start_pause, context.getString(state.running
-                ? R.string.countdown_pause
-                : R.string.countdown_start));
+        boolean running = state.running && !state.due();
+        boolean allow = !running && !CountdownAlarm.available(context);
+        boolean empty = !running && state.remainingMillis == 0 && state.presetMillis == 0;
+        int status = running ? R.string.countdown_running : state.done || state.due() ? R.string.countdown_done
+                : state.remainingMillis != state.presetMillis ? R.string.countdown_paused : R.string.countdown_ready;
+        int height = AppWidgetManager.getInstance(context).getAppWidgetOptions(id)
+                .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
+        views.setViewVisibility(R.id.countdown_status, running || height >= 190 ? View.VISIBLE : View.GONE);
+        views.setTextViewText(R.id.countdown_status, context.getString(status));
+        views.setTextViewText(R.id.countdown_start_pause, context.getString(allow
+                ? R.string.countdown_allow : running ? R.string.countdown_pause : R.string.countdown_start));
+        views.setBoolean(R.id.countdown_start_pause, "setEnabled", !empty || allow);
+        views.setInt(R.id.countdown_start_pause, "setBackgroundResource",
+                empty && !allow ? R.drawable.countdown_control_background : R.drawable.countdown_start_background);
+        views.setTextColor(R.id.countdown_start_pause,
+                context.getColor(empty && !allow ? R.color.countdown_secondary : R.color.countdown_dark));
         views.setTextViewText(R.id.countdown_static_time, CountdownFormatter.display(state.remainingMillis));
-        boolean showLiveChronometer = state.running && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N;
-        if (showLiveChronometer) {
-            views.setChronometer(
-                    R.id.countdown_chronometer,
-                    SystemClock.elapsedRealtime() + state.remainingMillis,
-                    null,
-                    true
-            );
+        boolean live = running && Build.VERSION.SDK_INT >= 24;
+        if (Build.VERSION.SDK_INT >= 24) {
+            // Chronometer floors its remaining milliseconds. Only the display rounds up.
             views.setChronometerCountDown(R.id.countdown_chronometer, true);
+            views.setChronometer(R.id.countdown_chronometer, live ? state.deadline + 999 : 0, null, live);
         }
-        views.setViewVisibility(R.id.countdown_static_time, showLiveChronometer ? View.GONE : View.VISIBLE);
-        views.setViewVisibility(R.id.countdown_chronometer, showLiveChronometer ? View.VISIBLE : View.GONE);
-
-        bindAction(context, views, appWidgetId, R.id.countdown_add_minute, ACTION_ADD_MINUTE);
-        bindAction(context, views, appWidgetId, R.id.countdown_subtract_minute, ACTION_SUBTRACT_MINUTE);
-        bindAction(context, views, appWidgetId, R.id.countdown_add_ten_seconds, ACTION_ADD_TEN_SECONDS);
-        bindAction(context, views, appWidgetId, R.id.countdown_subtract_ten_seconds, ACTION_SUBTRACT_TEN_SECONDS);
-        bindAction(context, views, appWidgetId, R.id.countdown_start_pause, ACTION_START_PAUSE);
-        bindAction(context, views, appWidgetId, R.id.countdown_reset, ACTION_RESET);
+        views.setViewVisibility(R.id.countdown_static_time, live ? View.GONE : View.VISIBLE);
+        views.setViewVisibility(R.id.countdown_chronometer, live ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.countdown_adjustments, running ? View.GONE : View.VISIBLE);
+        boolean compat = CountdownActionActivity.compatibilityMode(context);
+        bind(context, views, id, R.id.countdown_add_minute, ACTION_ADD_MINUTE, compat);
+        bind(context, views, id, R.id.countdown_subtract_minute, ACTION_SUBTRACT_MINUTE, compat);
+        bind(context, views, id, R.id.countdown_add_ten_seconds, ACTION_ADD_TEN_SECONDS, compat);
+        bind(context, views, id, R.id.countdown_subtract_ten_seconds, ACTION_SUBTRACT_TEN_SECONDS, compat);
+        bind(context, views, id, R.id.countdown_start_pause, allow ? ACTION_ALLOW : ACTION_START_PAUSE, allow || compat);
+        bind(context, views, id, R.id.countdown_reset, ACTION_RESET, compat);
         return views;
     }
 
-    private static void adjustStoppedDuration(
-            Context context,
-            int appWidgetId,
-            CountdownPreferences.State state,
-            long deltaMillis
-    ) {
-        if (!state.running) {
-            CountdownPreferences.setDuration(context, appWidgetId, state.remainingMillis + deltaMillis);
-        }
-    }
-
-    private static void bindAction(Context context, RemoteViews views, int appWidgetId, int viewId, String action) {
-        Intent intent = new Intent(context, CountdownActionActivity.class)
-                .setAction(action)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
-        PendingIntent pendingIntent = PendingIntent.getActivity(
-                context,
-                requestCode(appWidgetId, action),
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-        views.setOnClickPendingIntent(viewId, pendingIntent);
-    }
-
-    private static void scheduleFinishAlarm(Context context, int appWidgetId, long targetMillis) {
-        AlarmManager alarmManager = context.getSystemService(AlarmManager.class);
-        if (alarmManager == null) {
-            return;
-        }
-        PendingIntent finishIntent = finishIntent(context, appWidgetId);
-        alarmManager.setAlarmClock(new AlarmManager.AlarmClockInfo(targetMillis, finishIntent), finishIntent);
-    }
-
-    private static void scheduleTick(Context context, int appWidgetId, CountdownPreferences.State state) {
-        AlarmManager alarmManager = context.getSystemService(AlarmManager.class);
-        if (alarmManager == null || !state.running) {
-            return;
-        }
-        long now = System.currentTimeMillis();
-        long next = now + Math.max(250L, Math.min(TICK_MILLIS, state.remainingMillis));
-        alarmManager.set(AlarmManager.RTC, next, tickIntent(context, appWidgetId));
-    }
-
-    private static void cancelAlarms(Context context, int appWidgetId) {
-        cancelFinishAlarm(context, appWidgetId);
-        cancelTick(context, appWidgetId);
-    }
-
-    private static void cancelFinishAlarm(Context context, int appWidgetId) {
-        AlarmManager alarmManager = context.getSystemService(AlarmManager.class);
-        if (alarmManager != null) {
-            alarmManager.cancel(finishIntent(context, appWidgetId));
-        }
-    }
-
-    private static void cancelTick(Context context, int appWidgetId) {
-        AlarmManager alarmManager = context.getSystemService(AlarmManager.class);
-        if (alarmManager != null) {
-            alarmManager.cancel(tickIntent(context, appWidgetId));
-        }
-    }
-
-    private static PendingIntent finishIntent(Context context, int appWidgetId) {
-        Intent intent = new Intent(context, CountdownWidgetProvider.class)
-                .setAction(ACTION_FINISH)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
-        return PendingIntent.getBroadcast(
-                context,
-                requestCode(appWidgetId, ACTION_FINISH),
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-    }
-
-    private static PendingIntent tickIntent(Context context, int appWidgetId) {
-        Intent intent = new Intent(context, CountdownWidgetProvider.class)
-                .setAction(ACTION_TICK)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
-        return PendingIntent.getBroadcast(
-                context,
-                requestCode(appWidgetId, ACTION_TICK),
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-    }
-
-    private static int requestCode(int appWidgetId, String action) {
-        return (appWidgetId * 31) + action.hashCode();
-    }
-
-    private static void beep(Context context) {
-        ToneGenerator toneGenerator = new ToneGenerator(AudioManager.STREAM_ALARM, 100);
-        toneGenerator.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1_200);
-        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(toneGenerator::release, 1_400);
-        Vibrator vibrator = context.getSystemService(Vibrator.class);
-        if (vibrator != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createWaveform(new long[]{0L, 160L, 100L, 220L}, -1));
-        }
+    private static void bind(Context context, RemoteViews views, int id, int viewId, String action, boolean activity) {
+        PendingIntent pending = activity
+                ? PendingIntent.getActivity(context, id, new Intent(context, CountdownActionActivity.class)
+                        .setAction(action)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION
+                                | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS),
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)
+                : CountdownAlarm.intent(context, id, action);
+        views.setOnClickPendingIntent(viewId, pending);
     }
 }

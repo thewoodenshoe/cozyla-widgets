@@ -5,8 +5,11 @@ import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
+import com.cozyla.widgets.countdown.CountdownActionActivity;
 
 public class MainActivity extends Activity {
     @Override
@@ -39,6 +42,12 @@ public class MainActivity extends Activity {
         layout.addView(title);
         layout.addView(body);
         layout.addView(version);
+        CheckBox legacy = new CheckBox(this);
+        legacy.setText(R.string.countdown_compat);
+        legacy.setChecked(CountdownActionActivity.compatibilityMode(this));
+        legacy.setOnCheckedChangeListener((button, enabled) ->
+                CountdownActionActivity.setCompatibilityMode(this, enabled));
+        layout.addView(legacy);
         setContentView(layout);
     }
 

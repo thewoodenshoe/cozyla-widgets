@@ -4,6 +4,7 @@
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <uses-permission android:name="android.permission.VIBRATE" />
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
   <!-- Android 14 checks that a calendar sync adapter is visible to the caller. -->
@@ -75,8 +76,9 @@
     <activity
       android:name=".countdown.CountdownActionActivity"
       android:excludeFromRecents="true"
-      android:exported="true"
+      android:exported="false"
       android:noHistory="true"
+      android:taskAffinity=""
       android:theme="@style/AppTheme.CountdownAction" />
 
     <service
@@ -167,7 +169,7 @@
       android:label="@string/countdown_widget_name">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
       </intent-filter>
       <meta-data
         android:name="android.appwidget.provider"
