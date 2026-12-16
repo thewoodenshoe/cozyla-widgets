@@ -206,9 +206,21 @@ If you want tides, enter a NOAA tide station ID for your area. If you do not kno
 
 ### Photo Frame
 
-Pick one photo for a still frame, or multiple photos for a slideshow.
+The included Photo Frame uses a fixed selection. Pick one photo for a still frame or several for a slideshow. It does not follow a folder. **Browse files** works without a Google Photos account.
 
-Important: this widget does not sign in to Google Photos directly and does not store Google credentials. It asks Android to pick photos. If this Cozyla tablet exposes Google Photos in Android's picker, choose photos there. If it does not, use **Browse files** or open Google Photos on the tablet first so the photos are available locally.
+#### A slideshow you can update from a Mac
+
+For a folder that changes over time, try [Material Photo Widget](https://play.google.com/store/apps/details?id=com.fibelatti.photowidget), a separate [open-source app](https://github.com/fibelatti/photo-widget). It can sit alongside your other widgets. You don't need to rebuild or install Cozyla Widgets to send photos.
+
+1. Install Material Photo Widget on the tablet. On the Mac, install [Android platform tools](https://developer.android.com/tools/releases/platform-tools) and Apple's Command Line Tools (`xcode-select --install` if needed).
+2. [Connect to the tablet](#connect-to-cozyla) and save its address in [your private configuration](#privacy). For USB instead, authorize USB debugging and set `COZYLA_ADB_TARGET` to that tablet's USB serial. Verify the destination first. Debugging gives this Mac broad access to the tablet.
+3. In Finder, double-click [Send Photos to Cozyla.command](<Send Photos to Cozyla.command>). Select JPEG, PNG, HEIC or TIFF photos and choose **Send copies**. Turn off debugging after the transfer. Only copies go into **Pictures > CozylaFrame** on the tablet.
+4. Open Material Photo Widget itself. Choose **Original** to see the whole picture or **Wide** for a fixed frame. In **Content**, choose **Change source > Folder > Confirm > Pick folder**. Choose **Pictures > CozylaFrame > Use this folder > Allow**. Grant just that folder.
+5. Under **Behavior > Photo timer**, choose **Interval**, set **5 minutes** and tap **Apply**. Choose **Add to home screen** and resize the widget. Android can delay automatic changes.
+
+**Later:** run the same Mac shortcut to add more photos. To see changes now, open **Material Photo Widget > My Widgets**, tap your frame and choose **Sync with folder photos**. Folder checks are separate from slide changes. In version 1.50.1, **Settings > Widget settings > Folder sync interval** defaults to six hours and can be reduced to one hour.
+
+The shortcut makes JPEG copies up to 2560 pixels on the long side, applies orientation, and drops source filenames and location metadata. It skips identical copies and never mirrors deletions. To remove a picture, remove the copy from **Pictures > CozylaFrame** using the tablet's Files app and sync again. A `.nomedia` marker asks Android not to index this folder; this is not encryption. Anyone using the tablet can see the photos. Keep personal originals outside the repository.
 
 ## Privacy
 
